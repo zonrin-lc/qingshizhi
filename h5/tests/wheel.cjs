@@ -73,8 +73,14 @@ const { withPage, report, sleep } = require('./lib/harness.cjs');
       const expectNext = ORDER[(ORDER.indexOf(firstDyn) + 1) % ORDER.length];
       checks.push(['切换顺序是朝代正序(应是 ' + expectNext + ')', autoDyn === expectNext]);
 
-      // 自动选中的应是未开卷朝代 → 右栏渲染预告页
-      checks.push(['右栏出现预告页 .teaser', await evaluate(`!!document.querySelector('.selright .teaser')`)]);
+      // 自动选中的朝代:已开卷(秦/汉)出剧本卡,未开卷(唐/宋/明)出预告页(2026-10-25 汉开卷后分流)
+      if (autoDyn === '汉') {
+        checks.push(['汉开卷:右栏出现 7 张剧本卡', await evaluate(`document.querySelectorAll('.selright .scard2').length`) === 7]);
+      } else if (autoDyn === '秦') {
+        checks.push(['秦开卷:右栏出现 5 张剧本卡', await evaluate(`document.querySelectorAll('.selright .scard2').length`) === 5]);
+      } else {
+        checks.push(['右栏出现预告页 .teaser', await evaluate(`!!document.querySelector('.selright .teaser')`)]);
+      }
       // 朝代切换时右栏淡入(动画类重挂)
       checks.push(['右栏挂了淡入动画类 is-swap', await evaluate(`!!document.querySelector('.selright.is-swap')`)]);
 

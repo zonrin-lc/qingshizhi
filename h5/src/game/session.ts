@@ -8,8 +8,8 @@
  * 视图里 i 从 1 开始遍历时统一传 i-1。
  */
 import type { AttrKey, CardResult, ChangeView, Game, Route, ScenarioData, SummaryView } from '../../types/scenario';
-import { parseRuns } from './gloss';
-import { btn, card, clear, divider, el, kv, lbl, meter, seal, toast } from '../ui/kit';
+import { parseRuns, stripGloss } from './gloss';
+import { btn, card, clear, divider, el, kv, lbl, meter, toast } from '../ui/kit';
 import { renderRadar, renderRadarTween, RADAR_AXES } from '../ui/radar';
 import { castOf, renderCast, bigPortrait } from '../ui/cast';
 import { voice } from './voice';
@@ -18,6 +18,7 @@ import { nextFrame as scheduleFrame } from './raf';
 import { clearAutos, listStashEntries, removeStash, type SecRec, type SecTag } from './saves';
 import { recordEnding, saveCollection } from './collection';
 import { sealImg } from '../data/seals';
+import { adPointEnabled, getLastAdError, getLastAdOutcome, showRewardedAd, type AdPoint } from './ads';
 
 /** 右栏要显示的属性(Lua 版「身外」那一组) */
 const SHOWN_ATTRS: AttrKey[] = ['caifu', 'shengwang', 'quanshi', 'zhengji', 'junxin', 'weiji'];
@@ -162,6 +163,9 @@ export class Session {
     mounts.main.parentElement?.append(this.keybar);
     this.onFinish = onFinish ?? null;
     this.scenKey = opts?.scenKey ?? game.d.SCENARIO.id;
+    // 死亡拦截钩子(2026-10-25 激励视频免死续命):引擎判死瞬间先问这里。
+    // 广告入口关闭(容器外/总开关关)时不受理,引擎按原样判死,行为与接入前逐位一致。
+    this.game.onDeathIntercept = () => adPointEnabled('revive');
     this.backBtn = btn('回溯', { variant: 'ghost', cls: 'backbtn', onClick: () => this.doBacktrack() });
     mounts.bar.append(this.backBtn);
     // 点正文区 = 跳过渐显,把剩下的段落一次全亮出来。
@@ -324,7 +328,9 @@ export class Session {
     // backtrack>0 按次数封顶,0 是本难度根本没有回溯。
     // UI 不再另加「本章一旦回溯过就按不可点击处理」的一刀切 —— 那会把剧情难度的
     // 无限回溯砍成每章一次,与确认框里「本章可无限次回溯」的文案自相矛盾。
-    const can = g.canBacktrack();
+    // 配额用尽后若广告追加可用(2026-10-25,每章一次),按钮保持可点:
+    // 点击弹出的是含「观碟回溯」选项的确认框(见 doBacktrack)。
+    const can = g.canBacktrack() || (adPointEnabled('bt') && g.canBacktrackAd());
     const locked = !can;
     this.backBtn.textContent = '回溯';
     this.backBtn.classList.toggle('is-locked', locked);
@@ -341,7 +347,13 @@ export class Session {
     // 受理条件只听引擎(canBacktrack):引擎的配额口径是 backtrack=-1 不限次、
     // backtrack>0 按次数封顶。UI 另立一套规则会让「本章还能回溯几次」在
     // 存读档后与引擎对不上(引擎把 backtracksThisChapter 随档存取)。
-    if (!g.canBacktrack()) return;
+    if (!g.canBacktrack()) {
+      // 配额已尽(2026-10-25 激励视频「追加回溯」):本章可用广告再换一次回溯,
+      // 每章限 1 次;硬核(无回溯)/剧情(不限次)不出此入口;广告入口关闭时
+      // 静默不受理,与接入前的「点了没反应」逐位一致。
+      if (adPointEnabled('bt') && g.canBacktrackAd()) this.showBacktrackAdOffer();
+      return;
+    }
     const quota = g.diff.backtrack;
     // quota=-1:本难度不限次(剧情难度);quota>0:每章的次数上限
     const unlimited = quota < 0;
@@ -356,14 +368,19 @@ export class Session {
       ],
       '回 溯',
       () => {
-        // 作废结算动画序列的延时步(飞字收尾/翻牌/自动推进),否则回溯后旧定时器
-        // 会拿着结算时的 CardResult 误触 routeAfterCard,把相位拽回去
-        this.settleToken += 1;
-        // 挂起的推进(如历史修正的 continuation)一并作废:相位已被拽回章首
-        this.pendingAfterSettle = null;
-        if (g.backtrack()) this.renderIntro(true);
+        this.rewindChapter(() => g.backtrack());
       },
     );
+  }
+
+  /** 回溯类动作的公共收尾(2026-10-25 抽出,普通回溯与广告追加回溯共用):
+   *  作废结算动画序列的延时步(飞字收尾/翻牌/自动推进),否则回溯后旧定时器
+   *  会拿着结算时的 CardResult 误触 routeAfterCard,把相位拽回去;
+   *  挂起的推进(如历史修正的 continuation)一并作废:相位已被拽回章首。 */
+  private rewindChapter(run: () => boolean): void {
+    this.settleToken += 1;
+    this.pendingAfterSettle = null;
+    if (run()) this.renderIntro(true);
   }
 
   /** 通用确认框(Lua Shell.confirm 的 DOM 版;2026-10-19 拍板:去水墨底图,压深色蒙版) */
@@ -389,6 +406,191 @@ export class Session {
     box.append(row);
     this.overlay.append(box);
     this.overlay.hidden = false;
+  }
+
+  // ---------- 激励视频(2026-10-25 接入;点位配置与驱动见 game/ads.ts) ----------
+
+  /**
+   * 广告点位的通用确认框:与 showConfirm 同皮(深色蒙版 + 卷轴),但主按钮是
+   * 「观碟…」异步流程——点击后禁连点(「观碟中…」),广告收场外才分派:
+   * - 看完(reward)  → onReward;
+   * - 没播出来(noshow)→ 恢复按钮让玩家重试,并 toast 透出失败原因;
+   * - 中途关闭(early) → 按放弃处理(onGiveUp)。
+   * 会话离场后迟到的广告回调直接丢弃(disposed 守卫),不写新对局的壳。
+   */
+  private showAdOffer(o: {
+    title: string;
+    lines: string[];
+    okText: string;
+    noText?: string;
+    point: AdPoint;
+    onReward: () => void;
+    onGiveUp: () => void;
+  }): void {
+    clear(this.overlay);
+    sfx.play('dialog');
+    this.overlay.className = 'overlay overlay--dim';
+    const box = el('div', 'overlay__box panel-dialog');
+    box.append(lbl(o.title, 'overlay__title u-kai u-heavy'));
+    for (const line of o.lines) box.append(lbl(line, 'overlay__body'));
+    const row = el('div', 'overlay__row');
+    const okBtn = btn(o.okText, { variant: 'primary' }) as HTMLButtonElement;
+    const noBtn = btn(o.noText ?? '作 罢', {
+      variant: 'ghost',
+      onClick: () => {
+        this.hideOverlay();
+        o.onGiveUp();
+      },
+    }) as HTMLButtonElement;
+    okBtn.addEventListener('click', () => {
+      okBtn.disabled = true;
+      noBtn.disabled = true;
+      okBtn.textContent = '观碟中…';
+      void showRewardedAd(o.point).then((ok) => {
+        if (this.disposed) return;
+        if (ok) {
+          this.hideOverlay();
+          o.onReward();
+          return;
+        }
+        if (getLastAdOutcome() === 'noshow') {
+          // 没播出来不是玩家的选择:恢复按钮让 TA 重试
+          okBtn.disabled = false;
+          noBtn.disabled = false;
+          okBtn.textContent = o.okText;
+          toast(this.stage, `碟片未能播映(${getLastAdError() || '请稍后再试'}),可再试一次`);
+          return;
+        }
+        // early:玩家中途合上碟片,按放弃处理
+        this.hideOverlay();
+        o.onGiveUp();
+      });
+    });
+    row.append(okBtn, noBtn);
+    box.append(row);
+    this.overlay.append(box);
+    this.overlay.hidden = false;
+  }
+
+  /** 点位1 免死续命(每局 1 次):引擎判死被拦截(pendingDeath)后由 route() 调到这里 */
+  private showReviveOffer(): void {
+    const g = this.game;
+    const pd = g.pendingDeath;
+    if (!pd) return;
+    this.showAdOffer({
+      title: '命 悬 一 线',
+      lines: [
+        pd.kind === 'ill' ? '沉疴蚀骨,命数将尽。' : '危机已至沸点,杀身之祸近在眼前。',
+        '观一碟往事,或可续此命——回到本章开头,危机稍解(压至八十五),偏离与所得不变。',
+        '此生只可续命一次。',
+      ],
+      okText: '观 碟 续 命',
+      noText: '认 命',
+      point: 'revive',
+      onReward: () => {
+        // 续命走死亡拦截而非回溯按钮:不计回溯次数、不衰减 coef(引擎 reviveByAd)
+        if (g.reviveByAd()) {
+          this.settleToken += 1;
+          this.pendingAfterSettle = null;
+          this.renderIntro(true);
+        }
+      },
+      onGiveUp: () => {
+        // 确认死亡:致死路由放回原流程,照常进结局页
+        this.route(g.confirmDeath());
+      },
+    });
+  }
+
+  /** 点位2 追加回溯(每章限 1 次):普通配额用尽后点「回溯」时弹出 */
+  private showBacktrackAdOffer(): void {
+    const g = this.game;
+    this.showAdOffer({
+      title: '回溯 ｜ 本章次数已尽',
+      lines: [
+        '本章的回溯机会已经用尽。',
+        '观一碟往事,可向史官再讨一次——本章只此一回。',
+      ],
+      okText: '观 碟 回 溯',
+      point: 'bt',
+      onReward: () => this.rewindChapter(() => g.backtrackByAd()),
+      onGiveUp: () => { /* 次数已尽,玩家放弃,原地不动 */ },
+    });
+  }
+
+  /** 点位3 险招重掷(每事件限 1 次):险招失败落定后弹出。返回是否真的弹了 */
+  private offerReroll(): boolean {
+    const g = this.game;
+    // 死亡待定优先于重掷:命都没了,重掷无从谈起(走续命/认命流程)
+    if (g.pendingDeath) return false;
+    if (!adPointEnabled('reroll') || !g.canRerollAd()) return false;
+    this.showAdOffer({
+      title: '阵 前 失 机',
+      lines: [
+        '险招已败,此事本该就此揭过。',
+        '观一碟往事,可撤销此番败绩,回到此事重新再选——此事只此一回。',
+      ],
+      okText: '观 碟 重 掷',
+      point: 'reroll',
+      onReward: () => {
+        if (!g.rerollByAd()) return;
+        // 撤销烧毁与失败结算,回到本事件选项重选;右栏属性同步刷新
+        this.renderTop();
+        this.renderEventOptsInline();
+      },
+      onGiveUp: () => this.advanceAfterRiskFail(),
+    });
+    return true;
+  }
+
+  /** 险招失败的收束推进(关键事件的「继 续」与际遇的自动推进同走这里):
+   *  死亡被拦截时先弹续命,命处置完之前不收束事件。 */
+  private advanceAfterRiskFail(): void {
+    if (this.game.pendingDeath) {
+      this.showReviveOffer();
+      return;
+    }
+    this.route(this.game.abandonEvent());
+  }
+
+  /**
+   * 点位4 应急之财(每章 1 次):财富见底、扣财选项被锁时,在停靠带末尾
+   * 附一枚「观碟济贫」。看完广告引擎 +10 财富并重挂当前选项(锁随之解开)。
+   * 广告入口关闭时完全不渲染,与接入前逐位一致。
+   */
+  private appendCaifuAd(dock: HTMLElement): void {
+    const g = this.game;
+    if (!adPointEnabled('caifu') || !g.caifuAdAvailable()) return;
+    const b = btn('观 碟 济 贫', { variant: 'ghost', cls: 'caifuad' }) as HTMLButtonElement;
+    b.title = '财富见底。观一碟往事,得应急之财(财富 +10),本章只此一回。';
+    b.addEventListener('click', () => {
+      b.disabled = true;
+      b.textContent = '观碟中…';
+      void showRewardedAd('caifu').then((ok) => {
+        if (this.disposed) return;
+        if (ok && g.caifuByAd()) {
+          // 财富入账:顶栏/右栏刷新,并按当前相位重挂选项(见底锁已解开)
+          this.renderTop();
+          this.refreshOptsAfterCaifu();
+          return;
+        }
+        b.disabled = false;
+        b.textContent = '观 碟 济 贫';
+        if (getLastAdOutcome() === 'noshow') {
+          toast(this.stage, `碟片未能播映(${getLastAdError() || '请稍后再试'}),可再试一次`);
+        }
+        // early:玩家中途合上,静默(按钮仍在,想再试自己点)
+      });
+    });
+    dock.append(b);
+  }
+
+  /** 应急之财入账后的选项重挂:按引擎当前相位走对应的渲染(锁是渲染期算的) */
+  private refreshOptsAfterCaifu(): void {
+    const g = this.game;
+    if (g.phase === 'event') this.renderEventOptsInline();
+    else if (g.phase === 'choice') this.renderChoiceOpts();
+    else if (g.phase === 'endEvent') this.renderEndEventOpts();
   }
 
   // ---------- 叙事 ----------
@@ -1182,7 +1384,7 @@ export class Session {
     // is-pending 只是透明,占位不抖,落位动画见 .intro-note 的 transition
     const pendingNotes: HTMLElement[] = [];
     for (const n of this.game.introNotes) {
-      const line = lbl(n, 'intro-note u-qing is-pending');
+      const line = lbl(stripGloss(n), 'intro-note u-qing is-pending');
       pendingNotes.push(line);
       items.push(line);
     }
@@ -1302,7 +1504,7 @@ export class Session {
         const a = e.action;
         body.append(lbl(`${a?.name ?? e.id ?? ''}${e.risky ? '  ⚠' : ''}`, 'card__title u-kai u-strong'));
         const desc = (g.diff.hideAttrs ? a?.descHidden : a?.desc) ?? '';
-        if (desc) body.append(lbl(desc, 'card__desc u-dim'));
+        if (desc) body.append(lbl(stripGloss(desc), 'card__desc u-dim'));
         if (e.risky) body.append(lbl(this.riskText(e.risky), 'card__risk u-warn'));
         if (e.locked && e.reason) body.append(lbl(`🔒 ${e.reason}`, 'card__lock u-zhu'));
         if (e.diminishing) body.append(lbl(`已用 ${e.usedCount ?? 0} 次 · 收益递减`, 'card__warn u-warn'));
@@ -1452,7 +1654,7 @@ export class Session {
       const cardBody = el('div', 'card__body');
       // 附加信息(锁因/险招)不换行,内联跟在选项文字后(2026-10-21 拍板)
       const line = el('div', 'card__optline');
-      line.append(lbl(o.opt.t, 'card__title u-kai'));
+      line.append(lbl(stripGloss(o.opt.t), 'card__title u-kai'));
       if (o.locked && o.reason) line.append(el('span', 'card__lock u-zhu', `🔒 ${o.reason}`));
       if (o.risky) line.append(el('span', 'card__risk u-warn', this.riskText(o.risky)));
       cardBody.append(line);
@@ -1470,6 +1672,8 @@ export class Session {
       if (o.hist) c.append(el('span', 'card__hist', '史'));
       dock.append(c);
     }
+    // 财富见底时附应急之财入口(2026-10-25 激励视频,点位4);不满足条件不渲染
+    this.appendCaifuAd(dock);
     this.scrollMainBottom();
   }
 
@@ -1524,7 +1728,7 @@ export class Session {
       const optBody = el('div', 'card__body');
       // 锁因内联跟在选项文字后,不单独占一行(与事件选项同口径,2026-10-21 拍板)
       const line = el('div', 'card__optline');
-      line.append(lbl(o.t, 'card__title u-kai'));
+      line.append(lbl(stripGloss(o.t), 'card__title u-kai'));
       if (locked && o.reason) line.append(el('span', 'card__lock u-zhu', `🔒 ${o.reason}`));
       optBody.append(line);
       c.append(optBody);
@@ -1535,6 +1739,8 @@ export class Session {
     skipBody.append(lbl('且搁置', 'card__title u-dim'));
     skip.append(skipBody);
     dock.append(skip);
+    // 财富见底时附应急之财入口(2026-10-25 激励视频,点位4);不满足条件不渲染
+    this.appendCaifuAd(dock);
     this.scrollMainBottom();
   }
 
@@ -1562,12 +1768,12 @@ export class Session {
     } else {
       for (const d of summary.devLog) {
         const row = el('div', 'devrow');
-        row.append(lbl(`${d.ev} ｜ ${d.t}`, 'u-dim'));
+        row.append(lbl(`${d.ev} ｜ ${stripGloss(d.t)}`, 'u-dim'));
         body.append(row);
       }
     }
     // 教学引导不上结算页(2026-10-18 拍板):数据里 c0 的【教学】注记就地滤掉
-    for (const n of summary.notes.filter((t) => !t.startsWith('【教学】'))) body.append(lbl(n, 'intro-note u-qing'));
+    for (const n of summary.notes.filter((t) => !t.startsWith('【教学】'))) body.append(lbl(stripGloss(n), 'intro-note u-qing'));
     if (summary.corrTitle) body.append(lbl(`历史修正 ｜ ${summary.corrTitle}`, 'intro-note u-qing'));
 
     // 「本章境遇」段(题签 + 属性变化胶囊)包进一个容器:移动端整体隐藏
@@ -1634,11 +1840,11 @@ export class Session {
     clear(this.overlay);
     this.overlay.className = 'overlay overlay--dim';
     // 最终结算(2026-10-20 拍板):完全复用图鉴成就详情弹框 —— 同皮
-    // (panel-scroll--summary + galdetail)同结构(头部印章+结局名·评级 /
-    // 太史公曰 / 累计达成 / 按钮),移动端的隐藏分数·收紧居中等规则全部自动继承
+    // (panel-scroll--summary + galdetail)同结构(头部印章+结局名 /
+    // 太史公曰 / 累计达成 / 按钮),移动端的收紧居中等规则全部自动继承
     const body = el('div', 'overlay__box overlay__box--scroll panel-scroll--summary galdetail');
 
-    // 头部区:与 gallery.ts showDetail 同构 —— 印章图在前,信息列(结局名+总分/评级)跟后
+    // 头部区:与 gallery.ts showDetail 同构 —— 印章图在前,信息列(结局名)跟后
     const head = el('div', 'galdetail__head');
     const sealTop = el('img', 'galdetail__seal') as HTMLImageElement;
     sealTop.src = sealImg(e.seal);
@@ -1647,19 +1853,12 @@ export class Session {
     head.append(sealTop);
     const info = el('div', 'galdetail__info');
     info.append(lbl(e.name, 'overlay__title u-kai'));
-    const total = el('div', 'score score--total');
-    total.append(
-      el('span', 'score__k u-strong', '总分'),
-      el('span', 'score__v score__v--big u-kai u-strong', String(e.total)),
-      seal(e.grade, 'seal--big'),
-    );
-    info.append(total);
     head.append(info);
     body.append(head);
 
     if (e.zhuan) {
       body.append(divider('太史公曰'));
-      body.append(lbl(e.zhuan, 'prose u-qing galdetail__zhuan'));
+      body.append(lbl(stripGloss(e.zhuan), 'prose u-qing galdetail__zhuan'));
     }
     if (prog) body.append(lbl(`累计达成${prog.rec.c}回`, 'galdetail__meta u-dim'));
 
@@ -1697,30 +1896,37 @@ export class Session {
     // 选项卡不再走底部决策区、结算不再弹浮层:全部内联在文本区里,
     // 且等剧情渐显完再挂,免得没读完就点了
     const items = segs.map((seg) => this.prose(seg));
-    this.revealSegs(body, items, () => {
-      const dock = this.dock();
-      for (let i = 0; i < ev.options.length; i += 1) {
-        const o = ev.options[i];
-        if (!o) continue;
-        // 门槛 = req 硬门槛 + 财富见底锁(2026-10-16:财富 ≤ 0 时扣财选项不可执行)
-        const gate = this.reqCheck(o.req);
-        const broke = this.game.attrs.caifu <= 0 && ((o.eff?.attrs?.caifu ?? 0) < 0);
-        const ok = gate.ok && !broke;
-        const reason = gate.ok ? (broke ? '财富见底，无力为之' : null) : gate.reason;
-        const cardBody = el('div', 'card__body');
-        cardBody.append(lbl(o.t, 'card__title u-kai'));
-        if (!ok) cardBody.append(el('div', 'card__lock u-zhu', `🔒 ${reason ?? ''}`));
-        const c = card({
-          // 结尾事件选项同口径:card--plain 去 ◇(2026-10-19 拍板)
-          cls: `card--opt card--plain${ok ? ' card--tappable' : ''}`,
-          locked: !ok,
-          onClick: () => this.doEndEventChoose(i),
-        });
-        c.append(cardBody);
-        dock.append(c);
-      }
-      this.scrollMainBottom();
-    });
+    this.revealSegs(body, items, () => this.renderEndEventOpts());
+  }
+
+  /** 章末事件的选项卡(单独成方法:应急之财入账后要原地重挂,不重推小节/不重渐显) */
+  private renderEndEventOpts(): void {
+    const ev = this.game.currentEndEvent;
+    if (!ev) return;
+    const dock = this.dock();
+    for (let i = 0; i < ev.options.length; i += 1) {
+      const o = ev.options[i];
+      if (!o) continue;
+      // 门槛 = req 硬门槛 + 财富见底锁(2026-10-16:财富 ≤ 0 时扣财选项不可执行)
+      const gate = this.reqCheck(o.req);
+      const broke = this.game.attrs.caifu <= 0 && ((o.eff?.attrs?.caifu ?? 0) < 0);
+      const ok = gate.ok && !broke;
+      const reason = gate.ok ? (broke ? '财富见底，无力为之' : null) : gate.reason;
+      const cardBody = el('div', 'card__body');
+      cardBody.append(lbl(stripGloss(o.t), 'card__title u-kai'));
+      if (!ok) cardBody.append(el('div', 'card__lock u-zhu', `🔒 ${reason ?? ''}`));
+      const c = card({
+        // 结尾事件选项同口径:card--plain 去 ◇(2026-10-19 拍板)
+        cls: `card--opt card--plain${ok ? ' card--tappable' : ''}`,
+        locked: !ok,
+        onClick: () => this.doEndEventChoose(i),
+      });
+      c.append(cardBody);
+      dock.append(c);
+    }
+    // 财富见底时附应急之财入口(2026-10-25 激励视频,点位4);不满足条件不渲染
+    this.appendCaifuAd(dock);
+    this.scrollMainBottom();
   }
 
   private doEndEventChoose(i: number): void {
@@ -1868,11 +2074,17 @@ export class Session {
       appendResult();
       this.sealHead(host.head, host.body, optText, r.changes);
       this.evtHost = null;
+      // 险招重掷(2026-10-25 激励视频,点位3):失败落定后弹「重掷」,
+      // 死亡待定优先(offerReroll 内部判 pendingDeath)
+      if (this.offerReroll()) {
+        this.scrollMainBottom();
+        return;
+      }
       this.dock().append(btn('继 续', {
         variant: 'primary',
         onClick: (e) => {
           (e.currentTarget as HTMLButtonElement).remove();
-          this.route(this.game.abandonEvent());
+          this.advanceAfterRiskFail();
         },
       }));
       this.scrollMainBottom();
@@ -1909,11 +2121,14 @@ export class Session {
       this.inlineEvtBody = null;
       this.evtHost = null;
       this.scrollMainBottom();
+      // 险招重掷(2026-10-25 激励视频,点位3):失败落定后弹「重掷」,
+      // 弹出则停住自动推进,由弹窗的收束决定去向
+      if (this.offerReroll()) return;
       // 险招失败即事件终结:与成功同口径自动推进,abandonEvent 负责收束路由
       const token = (this.settleToken += 1);
       this.later(() => {
         if (token !== this.settleToken) return;
-        this.route(this.game.abandonEvent());
+        this.advanceAfterRiskFail();
       }, 2600);
       return;
     }
@@ -2134,6 +2349,12 @@ this.revealSegs(body, items, () => {
     // 换相位就作废挂起的推进(pendingAfterSettle):上一相位挂的 continuation
     // 再触发会把路由带偏(比如回溯之后仍去 correctionContinue,而引擎已不在修正相位)
     this.pendingAfterSettle = null;
+    // 死亡拦截(2026-10-25 激励视频免死续命):引擎判死已被拦成 pendingDeath,
+    // 任何相位推进先到续命弹窗处,认了命(confirmDeath)才放回致死路由。
+    if (this.game.pendingDeath) {
+      this.showReviveOffer();
+      return;
+    }
     if (!n || n.type === 'none') {
       if (this.game.ending) {
         this.renderEnding();

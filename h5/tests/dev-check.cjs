@@ -184,11 +184,12 @@ async function startDevServer() {
     // 入口项按「文案」判,不再数个数:
     // 原来写死 items === 5,后来主菜单多了「继 续 旅 程」胶囊(6 个 .menu__item),
     // 这条断言就一直红着 —— 因为这套压根不在 run-all 列表里,没人跑过。
+    // 剧本卡同理:数量随剧本扩容增长(5 → 12),断言只保「至少首发五本都在渲染」。
     const labels = menu.labels || [];
     const needLabels = ['入局', '存档', '图鉴', '设置', '退出'];
     const ok = menu.hasMenu && menu.hasStart && needLabels.every((l) => labels.some((x) => x.includes(l)))
       && menu.bg === 'menu'
-      && sel.hasSelect && sel.cards === 5 && sel.hasEnter && sel.wheel && sel.bg === 'select'
+      && sel.hasSelect && sel.cards >= 5 && sel.hasEnter && sel.wheel && sel.bg === 'select'
       && gm.hasQS && gm.game && gm.main > 0 && gm.bg === 'game' && errs.length === 0;
     console.log(ok ? '\n[PASS] dev 模式可用(主菜单 → 选择页 → 对局页)' : '\n[FAIL] dev 模式异常');
     c.close();

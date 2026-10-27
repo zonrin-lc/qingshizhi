@@ -5,7 +5,7 @@
  * 卡底名签/年代/结局进度)+ 5 枚缩略图切换剧本;右栏顶部是跨剧本聚合(收集总览
  * 与印章收集,纯文字),其下是「当前选中剧本」的结局卡片列表(已达成实线卡 /
  * 未达成虚线卡,同尺寸;列表内部滚动,页面本体固定)。已达成卡可点击,弹出该结局
- * 的结算详情(评级/最佳总分/次数/太史公曰)。
+ * 的结算详情(次数/太史公曰)。
  *
  * 数据 = 剧本 ENDINGS 定义(惰性加载,与入局同一条管线)+ collection.ts 的
  * 跨局达成记录(localStorage)。未达成的结局只留谜面,不剧透名字与赞文。
@@ -14,9 +14,10 @@
  * 图鉴页本来就是「我要看全部剧本」的场景,且 loadScenario 有缓存,
  * 入过局的剧本不再重复下载。
  */
-import { backBtn, brandLogo, btn, divider, el, lbl, openDialog, seal } from './kit';
+import { backBtn, brandLogo, btn, divider, el, lbl, openDialog } from './kit';
 import { SCENARIOS, loadScenario, type ScenarioMeta } from '../data/scenarios';
 import { endingRecords, type EndingRec } from '../game/collection';
+import { stripGloss } from '../game/gloss';
 import type { ScenarioData } from '../../types/scenario';
 import { SEALS, sealImg } from '../data/seals';
 import imgFrame from '../assets/save/frame.webp';
@@ -107,7 +108,7 @@ export function renderGalleryPage(host: HTMLElement, onBack: () => void): Galler
   overview.append(stat);
   aggr.append(overview);
 
-  // 印章收集:五印横排,图标 + 名 + n/m(纯文字)
+  // 印章收集:五印 + 归隐/江湖/富家,四列两行,图标 + n/m(纯文字)
   const sealPanel = el('section', 'galpanel');
   sealPanel.append(lbl('印 章 收 集', 'galpanel__cap'));
   const sealList = el('div', 'galseals');
@@ -153,8 +154,8 @@ export function renderGalleryPage(host: HTMLElement, onBack: () => void): Galler
     // 按住 Enter 的按键重复会连开两次,浮层被挤成两个卷轴盒。
     while (overlay.firstChild) overlay.removeChild(overlay.firstChild);
     const box = el('div', 'overlay__box overlay__box--scroll panel-scroll--summary galdetail');
-    // 头部区(2026-10-19 四拍):印章图标在前,结局名 + 成绩/等级 + 达成回数
-    // 组成信息列跟在后面,横向一排;名称下的宽幅分隔线一并去掉
+    // 头部区(2026-10-19 四拍):印章图标在前,结局名组成信息列跟在后面;
+    // 名称下的宽幅分隔线一并去掉
     const head = el('div', 'galdetail__head');
     const sealImgEl = el('img', 'galdetail__seal') as HTMLImageElement;
     sealImgEl.src = sealImg(rec.s || e.seal);
@@ -162,19 +163,12 @@ export function renderGalleryPage(host: HTMLElement, onBack: () => void): Galler
     sealImgEl.draggable = false;
     head.append(sealImgEl);
     const info = el('div', 'galdetail__info');
-    info.append(lbl(rec.n || e.name, 'overlay__title u-kai'));
-    const total = el('div', 'score score--total');
-    total.append(
-      el('span', 'score__k u-strong', '最佳'),
-      el('span', 'score__v score__v--big u-kai u-strong', String(rec.b)),
-      seal(rec.g, 'seal--big'),
-    );
-    info.append(total);
+    info.append(lbl(stripGloss(rec.n || e.name), 'overlay__title u-kai'));
     head.append(info);
     box.append(head);
     if (e.zhuan) {
       box.append(divider('太史公曰'));
-      box.append(lbl(e.zhuan, 'prose u-qing galdetail__zhuan'));
+      box.append(lbl(stripGloss(e.zhuan), 'prose u-qing galdetail__zhuan'));
     }
     // 累计达成(2026-10-20 拍板):从头部信息列移出,落在太史公曰与按钮之间,
     // 字号随 .galdetail__meta 对齐正文
@@ -331,9 +325,9 @@ function buildEntries(data: ScenarioData): Entry[] {
   const recs = endingRecords(data.SCENARIO.id);
   const out: Entry[] = [];
   for (const [id, def] of Object.entries(data.ENDINGS)) {
-    out.push({ key: id, name: def.name, seal: def.seal, intro: def.brief ?? brief(def.zhuan ?? ''), zhuan: def.zhuan ?? '', rec: recs[id] });
+    out.push({ key: id, name: stripGloss(def.name), seal: def.seal, intro: stripGloss(def.brief ?? brief(def.zhuan ?? '')), zhuan: def.zhuan ?? '', rec: recs[id] });
     for (const [vk, v] of Object.entries(def.variants ?? {})) {
-      out.push({ key: `${id}:${vk}`, name: v.name, seal: def.seal, intro: v.brief ?? brief(v.zhuan ?? ''), zhuan: v.zhuan ?? '', rec: recs[`${id}:${vk}`] });
+      out.push({ key: `${id}:${vk}`, name: stripGloss(v.name), seal: def.seal, intro: stripGloss(v.brief ?? brief(v.zhuan ?? '')), zhuan: v.zhuan ?? '', rec: recs[`${id}:${vk}`] });
     }
   }
   return out;
@@ -349,7 +343,7 @@ function brief(zhuan: string): string {
   return (m ? m[0] : t).trim();
 }
 
-/** 一张结局卡:已达成 = 实线白底卡(印 + 名 + 简介 + 达成次数/最佳 + 评级),可点击弹出结算详情;
+/** 一张结局卡:已达成 = 实线白底卡(印 + 名 + 简介 + 达成次数),可点击弹出结算详情;
  * 未达成 = 虚线浅底卡(? + 未达成)。两卡同底图尺寸。
  * 变体卡带 galent--variant 类(不再缩进,宽度与本体卡统一);data-ending 落结局键供测试与排查。 */
 function entry(ent: Entry, variant: boolean, onDetail: (e: Entry, trigger: HTMLElement) => void): HTMLElement {
@@ -375,11 +369,8 @@ function entry(ent: Entry, variant: boolean, onDetail: (e: Entry, trigger: HTMLE
   col.append(lbl(rec.n || name, 'galent__name u-kai'));
   if (ent.intro) col.append(lbl(ent.intro, 'galent__quote u-dim'));
   const meta = lbl(`达成 ${rec.c} 回`, 'galent__meta u-dim');
-  // 「· 最佳 N」独立成段(2026-10-21 拍板):移动端整体隐藏,PC 保持原样
-  meta.append(lbl(` · 最佳 ${rec.b}`, 'galent__best'));
   col.append(meta);
   row.append(icon, col);
-  if (rec.g) row.append(lbl(rec.g, `galent__grade u-kai${rec.g === '甲上' ? ' is-top' : ''}`));
   row.classList.add('is-done');
   row.setAttribute('role', 'button');
   row.tabIndex = 0;

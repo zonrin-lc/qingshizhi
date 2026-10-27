@@ -67,6 +67,8 @@ export class Bgm {
   /** 是我们因页面不可见而暂停的标记:只有这种情况才在回前台时自动续播 */
   private pausedByHidden = false;
   private visibilityBound = false;
+  /** 是我们因激励视频播出而暂停的标记(2026-10-25,ads.ts):广告自带声音,BGM 让路 */
+  private pausedByAd = false;
 
   get enabled(): boolean {
     return this.wanted;
@@ -130,12 +132,33 @@ export class Bgm {
     this.current = '';
     this.rotateKey = null;
     this.pausedByHidden = false;
+    this.pausedByAd = false; // 落幕/主动停后,广告收场不该再把音乐唤回来
   }
 
   /** 设置页改档位时走这里 */
   setVolume(v: number): void {
     this.volume = Math.max(0, Math.min(1, v));
     if (this.el) this.el.volume = this.volume;
+  }
+
+  /**
+   * 激励视频播出期间挂起(2026-10-25,由 game/ads.ts 驱动):广告自带声音,BGM 让路。
+   * 与 pausedByHidden 互相独立(切后台与播广告可能叠加),各记各的、各恢复各的。
+   */
+  suspend(): void {
+    if (this.el && !this.el.paused) {
+      this.pausedByAd = true;
+      this.el.pause();
+    }
+  }
+
+  /** 广告收场(看完/失败/超时任何路径)后恢复:只续播「是我们挂起的」那一档 */
+  resume(): void {
+    if (!this.pausedByAd) return;
+    this.pausedByAd = false;
+    if (this.wanted && this.el && this.current && this.el.src) {
+      void this.el.play().catch(() => this.armUnlock());
+    }
   }
 
   private start(url: string, loop: boolean): void {

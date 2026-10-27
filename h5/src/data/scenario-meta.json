@@ -8,7 +8,8 @@
     "chapters": 7,
     "era": "约前 280 — 前 208",
     "protag": "李斯",
-    "endings": 20
+    "endings": 32,
+    "dynasty": "秦"
   },
   {
     "key": "jingke",
@@ -19,7 +20,8 @@
     "chapters": 6,
     "era": "约前 232 — 前 227",
     "protag": "荆轲",
-    "endings": 18
+    "endings": 32,
+    "dynasty": "秦"
   },
   {
     "key": "hanxin",
@@ -30,7 +32,8 @@
     "chapters": 7,
     "era": "约前 220 — 前 196",
     "protag": "韩信",
-    "endings": 15
+    "endings": 24,
+    "dynasty": "秦"
   },
   {
     "key": "xiangyu",
@@ -41,7 +44,8 @@
     "chapters": 7,
     "era": "前 209 — 前 202",
     "protag": "项羽",
-    "endings": 15
+    "endings": 24,
+    "dynasty": "秦"
   },
   {
     "key": "chensheng",
@@ -52,6 +56,91 @@
     "chapters": 7,
     "era": "前 209 七月 — 前 208 腊月",
     "protag": "陈胜",
-    "endings": 14
+    "endings": 23,
+    "dynasty": "秦"
+  },
+  {
+    "key": "liuche",
+    "id": "liuche",
+    "name": "刘彻 · 轮台之局",
+    "sub": "一生扩张，一诏收回",
+    "noSave": false,
+    "chapters": 7,
+    "era": "前 141 — 前 87",
+    "protag": "刘彻",
+    "endings": 17,
+    "dynasty": "汉"
+  },
+  {
+    "key": "huoqubing",
+    "id": "huoqubing",
+    "name": "霍去病 · 冠军之局",
+    "sub": "天生将种，燃烧殆尽",
+    "noSave": false,
+    "chapters": 7,
+    "era": "前 140 — 前 117",
+    "protag": "霍去病",
+    "endings": 19,
+    "dynasty": "汉"
+  },
+  {
+    "key": "liguang",
+    "id": "liguang",
+    "name": "李广 · 难封之局",
+    "sub": "冯唐易老，李广难封",
+    "noSave": false,
+    "chapters": 6,
+    "era": "前 184 — 前 119",
+    "protag": "李广",
+    "endings": 16,
+    "dynasty": "汉"
+  },
+  {
+    "key": "wangmang",
+    "id": "wangmang",
+    "name": "王莽 · 新莽之局",
+    "sub": "半生谦恭换来的天下，半生改制毁掉的天下",
+    "noSave": false,
+    "chapters": 7,
+    "era": "前 45 — 23",
+    "protag": "王莽",
+    "endings": 14,
+    "dynasty": "汉"
+  },
+  {
+    "key": "wangzhaojun",
+    "id": "wangzhaojun",
+    "name": "王昭君 · 出塞之局",
+    "sub": "一去紫台连朔漠，独留青冢向黄昏",
+    "noSave": false,
+    "chapters": 6,
+    "era": "约前 52 — 前 19",
+    "protag": "王昭君",
+    "endings": 16,
+    "dynasty": "汉"
+  },
+  {
+    "key": "huatuo",
+    "id": "huatuo",
+    "name": "华佗 · 青囊之局",
+    "sub": "医者不能自医其业",
+    "noSave": false,
+    "chapters": 6,
+    "era": "约 145 — 208",
+    "protag": "华佗",
+    "endings": 15,
+    "dynasty": "汉"
+  },
+  {
+    "key": "dongfangshuo",
+    "id": "dongfangshuo",
+    "name": "东方朔 · 滑稽之局",
+    "sub": "用之则虎，不用如鼠",
+    "noSave": false,
+    "chapters": 6,
+    "era": "前 154 — 前 93",
+    "protag": "东方朔",
+    "endings": 13,
+    "dynasty": "汉"
   }
 ]

@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-canvas-width="2560" data-canvas-height="1440">
+<head>
+<meta charset="UTF-8">
+<title>青史志 · 李斯剧本群像</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    width: 2560px;
+    height: 1440px;
+    overflow: hidden;
+    font-family: "STKaiti", "KaiTi", "楷体", "SimSun", serif;
+  }
+  .canvas {
+    position: relative;
+    width: 2560px;
+    height: 1440px;
+    background: url('https://aka.doubaocdn.com/s/D8SFsWduKG') center/cover no-repeat;
+  }
+
+  /* Logo */
+  .game-logo {
+    position: absolute;
+    top: 40px;
+    left: 60px;
+    z-index: 20;
+  }
+  .game-logo img {
+    height: 100px;
+    width: auto;
+  }
+
+  /* 剧本名标题 */
+  .title-script {
+    position: absolute;
+    top: 70px;
+    right: 80px;
+    font-size: 48px;
+    color: #3a2a1a;
+    letter-spacing: 12px;
+    z-index: 20;
+    text-shadow: 2px 2px 6px rgba(255,255,255,0.6);
+  }
+  .title-sub {
+    position: absolute;
+    top: 130px;
+    right: 80px;
+    font-size: 24px;
+    color: #6b5a4a;
+    letter-spacing: 6px;
+    z-index: 20;
+  }
+
+  /* 人物通用 */
+  .character {
+    position: absolute;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    z-index: 10;
+  }
+  .char-img {
+    height: 100%;
+    width: auto;
+    object-fit: contain;
+    filter: drop-shadow(0 8px 16px rgba(0,0,0,0.2));
+  }
+  .char-name {
+    margin-top: 8px;
+    font-size: 26px;
+    color: #2c1a0a;
+    font-weight: bold;
+    letter-spacing: 6px;
+    text-shadow: 1px 1px 3px rgba(255,255,255,0.9);
+    white-space: nowrap;
+    background: rgba(245, 240, 230, 0.7);
+    padding: 4px 16px;
+    border-radius: 4px;
+  }
+
+  /* 主角李斯 */
+  .character.protagonist {
+    z-index: 30;
+  }
+  .character.protagonist .char-img {
+    filter: drop-shadow(0 0 30px rgba(180, 130, 60, 0.3)) drop-shadow(0 10px 20px rgba(0,0,0,0.25));
+  }
+  .character.protagonist .char-name {
+    font-size: 36px;
+    color: #6b3a1a;
+    background: rgba(255, 248, 230, 0.9);
+    padding: 6px 24px;
+    letter-spacing: 8px;
+  }
+  .protagonist-badge {
+    position: absolute;
+    top: -15px;
+    right: -20px;
+    width: 60px;
+    height: 60px;
+    background: linear-gradient(135deg, #8b4513, #6b3a1a);
+    color: #f5e6c8;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 22px;
+    font-weight: bold;
+    border: 3px solid #d4a574;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+    z-index: 31;
+  }
+
+  /* 帝王嬴政 */
+  .character.emperor {
+    z-index: 25;
+  }
+  .character.emperor .char-name {
+    font-size: 30px;
+    color: #5a2a2a;
+  }
+
+  /* 后排人物（较小） */
+  .character.back {
+    z-index: 15;
+  }
+  .character.back .char-name {
+    font-size: 22px;
+  }
+
+  /* 前排人物 */
+  .character.front {
+    z-index: 20;
+  }
+
+  /* 底部墨色晕染 */
+  .bottom-ink {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    width: 100%;
+    height: 180px;
+    background: linear-gradient(to top, rgba(50, 40, 30, 0.2), transparent);
+    z-index: 5;
+    pointer-events: none;
+  }
+</style>
+</head>
+<body>
+<div class="canvas">
+
+  <!-- Logo -->
+  <div class="game-logo">
+    <img src="https://aka.doubaocdn.com/s/bgL97zG8D4" alt="青史志">
+  </div>
+
+  <!-- 剧本名 -->
+  <div class="title-script">仓鼠之局</div>
+  <div class="title-sub">李斯 · 剧本</div>
+
+  <!-- 后排：春申君、李园、王翦（最左，较小） -->
+  <div class="character back" style="left: 80px; bottom: 280px; height: 380px;">
+    <img class="char-img" src="https://aka.doubaocdn.com/s/k48YTpMnNh" alt="春申君">
+    <div class="char-name">春申君</div>
+  </div>
+
+  <div class="character back" style="left: 260px; bottom: 260px; height: 400px;">
+    <img class="char-img" src="https://aka.doubaocdn.com/s/lO3UUyCymu" alt="李园">
+    <div class="char-name">李 园</div>
+  </div>
+
+  <div class="character back" style="left: 440px; bottom: 290px; height: 390px;">
+    <img class="char-img" src="https://aka.doubaocdn.com/s/w77NbVaJKq" alt="王翦">
+    <div class="char-name">王 翦</div>
+  </div>
+
+  <!-- 后排右：吕不韦、嫪毐、郑国 -->
+  <div class="character back" style="right: 440px; bottom: 290px; height: 390px;">
+    <img class="char-img" src="https://aka.doubaocdn.com/s/dAorrKsjDu" alt="吕不韦">
+    <div class="char-name">吕不韦</div>
+  </div>
+
+  <div class="character back" style="right: 260px; bottom: 260px; height: 400px;">
+    <img class="char-img" src="https://aka.doubaocdn.com/s/vHmZE3VeWB" alt="嫪毐">
+    <div class="char-name">嫪 毐</div>
+  </div>
+
+  <div class="character back" style="right: 80px; bottom: 280px; height: 380px;">
+    <img class="char-img" src="https://aka.doubaocdn.com/s/hgUSornirh" alt="郑国">
+    <div class="char-name">郑 国</div>
+  </div>
+
+  <!-- 中排左：荀卿、韩非、姚贾 -->
+  <div class="character" style="left: 220px; bottom: 200px; height: 520px; z-index: 18;">
+    <img class="char-img" src="https://aka.doubaocdn.com/s/rFih74AH78" alt="荀卿">
+    <div class="char-name">荀 卿</div>
+  </div>
+
+  <div class="character" style="left: 480px; bottom: 220px; height: 500px; z-index: 18;">
+    <img class="char-img" src="https://aka.doubaocdn.com/s/qRJUI0p24i" alt="韩非">
+    <div class="char-name">韩 非</div>
+  </div>
+
+  <div class="character" style="left: 740px; bottom: 240px; height: 480px; z-index: 18;">
+    <img class="char-img" src="https://aka.doubaocdn.com/s/WwEEqY4ovV" alt="姚贾">
+    <div class="char-name">姚 贾</div>
+  </div>
+
+  <!-- 中排右：淳于越、周青臣、赵高 -->
+  <div class="character" style="right: 740px; bottom: 240px; height: 480px; z-index: 18;">
+    <img class="char-img" src="https://aka.doubaocdn.com/s/0xEZ7YmRAx" alt="淳于越">
+    <div class="char-name">淳于越</div>
+  </div>
+
+  <div class="character" style="right: 480px; bottom: 220px; height: 500px; z-index: 18;">
+    <img class="char-img" src="https://aka.doubaocdn.com/s/db7F2inn8y" alt="周青臣">
+    <div class="char-name">周青臣</div>
+  </div>
+
+  <div class="character" style="right: 220px; bottom: 200px; height: 520px; z-index: 18;">
+    <img class="char-img" src="https://aka.doubaocdn.com/s/n3VqaXcpfB" alt="赵高">
+    <div class="char-name">赵 高</div>
+  </div>
+
+  <!-- 帝王嬴政：李斯正后方，次高 -->
+  <div class="character emperor" style="left: 50%; transform: translateX(-50%); bottom: 320px; height: 620px;">
+    <img class="char-img" src="https://aka.doubaocdn.com/s/FaRGVdCIkf" alt="嬴政">
+    <div class="char-name">秦始皇 · 嬴政</div>
+  </div>
+
+  <!-- 主角李斯：中央最高最大 -->
+  <div class="character protagonist" style="left: 50%; transform: translateX(-50%); bottom: 180px; height: 780px;">
+    <div style="position: relative;">
+      <img class="char-img" src="https://aka.doubaocdn.com/s/LvnbVc5lzs" alt="李斯">
+      <div class="protagonist-badge">主角</div>
+    </div>
+    <div class="char-name">李 斯</div>
+  </div>
+
+  <!-- 前排左：扶苏、蒙恬 -->
+  <div class="character front" style="left: 350px; bottom: 120px; height: 360px; z-index: 22;">
+    <img class="char-img" src="https://aka.doubaocdn.com/s/PRTiNmTF78" alt="扶苏">
+    <div class="char-name">扶 苏</div>
+  </div>
+
+  <div class="character front" style="left: 600px; bottom: 110px; height: 350px; z-index: 22;">
+    <img class="char-img" src="https://aka.doubaocdn.com/s/0PJvhdvgoF" alt="蒙恬">
+    <div class="char-name">蒙 恬</div>
+  </div>
+
+  <!-- 前排中央：李由 -->
+  <div class="character front" style="left: 50%; transform: translateX(-50%); bottom: 80px; height: 300px; z-index: 22;">
+    <img class="char-img" src="https://aka.doubaocdn.com/s/L7ocIfoG90" alt="李由">
+    <div class="char-name">李 由</div>
+  </div>
+
+  <!-- 前排右：胡亥、陈胜 -->
+  <div class="character front" style="right: 600px; bottom: 110px; height: 350px; z-index: 22;">
+    <img class="char-img" src="https://aka.doubaocdn.com/s/p6X0ebREm4" alt="胡亥">
+    <div class="char-name">胡 亥</div>
+  </div>
+
+  <div class="character front" style="right: 350px; bottom: 120px; height: 360px; z-index: 22;">
+    <img class="char-img" src="https://aka.doubaocdn.com/s/rDmo5dOVUD" alt="陈胜">
+    <div class="char-name">陈 胜</div>
+  </div>
+
+  <div class="bottom-ink"></div>
+</div>
+</body>
+</html>

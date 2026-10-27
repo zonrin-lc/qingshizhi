@@ -224,6 +224,27 @@ export interface CardResult {
 /** 条件判定(check)。无条件时引擎直接返回 true。 */
 export type CheckResult = true | { ok: boolean; reason: string | null };
 
+/**
+ * 广告点位计数(2026-10-25,prot/engine.js `this._ads`):
+ * revive/boost 每局限 1 次;bt(追加回溯)/caifu(应急之财)按章计(键=chapterIdx);
+ * reroll(险招重掷)按事件计(键=`章:eventId`)。
+ * 回溯的章首快照恢复不重置它(防回溯刷次数);跨会话存档随档存取(防读档刷次数)。
+ */
+export interface AdsCounter {
+  revive: number;
+  bt: Record<string, number>;
+  reroll: Record<string, number>;
+  caifu: Record<string, number>;
+  boost: number;
+}
+
+/** 死亡拦截的待定态(2026-10-25 免死续命):致死路由挂起,等 UI 决定续命/认命 */
+export interface PendingDeath {
+  /** weiji=危机致死 / ill=病亡(体魄归零) */
+  kind: 'weiji' | 'ill';
+  route: Route;
+}
+
 /** 章末事件的进行中状态 */
 export interface EndEventView {
   /** 引擎直接挂的是章数据里的原始事件对象,id 随存档序列化保留 */
@@ -299,6 +320,29 @@ export interface Game {
   riskTitle(r: unknown): string;
   canBacktrack(): boolean;
   backtrack(): boolean;
+  /* ---------- 激励视频点位(2026-10-25;播广告归 UI 层 ads.ts,引擎只出受理口径与计数) ---------- */
+  /** 广告点位计数(随档存取;回溯/续命的快照恢复不重置) */
+  _ads: AdsCounter;
+  /** 死亡拦截待定态:非 null 时 UI 应弹「续命」而不是照常推进 */
+  pendingDeath: PendingDeath | null;
+  /** UI 注册的死亡拦截钩子:受理返回 true(引擎判死瞬间调用;不注册/拒受理即按原样致死) */
+  onDeathIntercept: (() => boolean) | null;
+  /** 续命落定(广告看完):回章首快照,危机压到 85,病亡体魄抬到 20;不计回溯次数、不衰减 coef */
+  reviveByAd(): boolean;
+  /** 确认死亡(拒绝/放弃):致死路由放回原流程,返回 proceed() 的路由结果 */
+  confirmDeath(): Route | null;
+  /** 追加回溯:配额用完后本章可用广告再换一次(每章限 1 次;硬核/剧情不出此入口) */
+  canBacktrackAd(): boolean;
+  backtrackByAd(): boolean;
+  /** 险招重掷:最近一次险招失败仍悬着时可撤销重选(每事件限 1 次) */
+  canRerollAd(): boolean;
+  rerollByAd(): boolean;
+  /** 应急之财:财富见底时每章可领一次 +10 */
+  caifuAdAvailable(): boolean;
+  caifuByAd(): boolean;
+  /** 结算加成:结局页每局限一次;返回展示用的加成后总分(×1.2,不动引擎原始分) */
+  boostAdAvailable(): boolean;
+  boostByAd(): number | null;
   exportSave(): unknown;
   importSave(obj: unknown): boolean;
 }

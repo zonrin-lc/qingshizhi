@@ -59,8 +59,9 @@ function play(diffKey, script, rng, endScript, hook) {
     }
     if (g.phase === 'event') {
       const ev = g.findEvent(g.eventId);
+      prepAttrReq(g, ev, script[ev.id]);   // v3.0：门槛收紧后的路线适配（见函数注释）
       const opts = g.getOptions();
-      let idx = pickIndex(ev.options, script[ev.id], opts);
+      const idx = pickIndex(ev.options, script[ev.id], opts);
       if (idx == null) throw new Error('事件 ' + ev.id + ' 没有可用选择（script 未指定或全部锁定）');
       trace.push([ev.id, ev.options[idx].t, g.dev]);
       g.choose(idx);
@@ -104,6 +105,31 @@ function driveTo(stopId, picks) {
     throw new Error('driveTo 遇意外阶段 ' + g.phase + '（' + g.eventId + '）');
   }
   throw new Error('driveTo 未能在限定步数内到达 ' + stopId);
+}
+
+/* v3.0（十维改造）：门槛收紧后的路线用例适配。
+ * 本套件「关键卡一到就点」，章内不主动打行动卡，属性不会自然成长，因此脚本指名的选项
+ * 可能只是被数值门槛挡住（硬锁）或变成险招。此时先把该维补到门槛值再选；
+ * 门槛本身由直接构造状态的用例验证（如 #65），这里只保证路线可跑通。
+ * 只处理纯属性 req：含 dev/flag/weijiMax 等键时不介入。 */
+function prepAttrReq(g, ev, want) {
+  if (typeof want !== 'string' || !ev) return;
+  const opts = g.getOptions();
+  for (let i = 0; i < ev.options.length; i++) {
+    const o = ev.options[i], w = opts[i];
+    if (!w || (o.t || '').indexOf(want) < 0) continue;
+    // 财富见底（本套件不打行动卡，没有进项）：补到刚好够付再选
+    if (w.locked && w.reason === g.CAIFU_LOCK_REASON) {
+      g.attrs.caifu = Math.max(g.attrs.caifu || 0, g._caifuCost(o));
+      return;
+    }
+    if (!o.req) return;
+    if (w.locked && w.reason === '已试，事未谐') return;   // 险招已失败烧毁，补属性也救不回
+    if (!w.locked && !w.risky) return;                     // 已达标
+    for (const k in o.req) if (g.attrs[k] == null) return; // 非纯属性门槛，不介入
+    for (const k in o.req) g.attrs[k] = Math.max(g.attrs[k], o.req[k]);
+    return;
+  }
 }
 
 function pickIndex(options, want, wrapped) {
@@ -227,7 +253,7 @@ function expect(name, actual, wantId, wantVariant) {
     '3-1': '拖延时日', '3-2': '上书——',
     '4-1': '不叹', '4-2': '弹劾韩非', '4-3': '独排众议', '4-4': '倾力推行', '4-5': '上焚书议', '4-6': '附议重罚',
     '5-1': '怒斥', '5-2': '假意从之',
-    '6-1': '上督责书', '6-2': '密奏二世', '6-3': '狱中上书'
+    '6-1': '称病不朝', '6-2': '密奏二世', '6-3': '狱中上书'
   });
   expect('低偏离密奏（门槛回退）', g.ending, 'E1');
   if (g.dev >= 21 && g.dev <= 45 && trace.some(t => t[0] === '6-4')) { pass++; console.log('✔ 密奏失败落 6-3，经 6-4 收束（偏离 ' + g.dev + ' 在 21–45 区间）'); }
@@ -288,9 +314,9 @@ function expect(name, actual, wantId, wantVariant) {
 {
   const { g, trace } = play('normal', {
     '0-2': '辞去吏职', '1-2': '留兰陵', '1-5': '终究还是意难平',
-    '2-1': '广交三晋', '2-2': '直言吕不韦', '2-3': '为吕不韦收尸', '2-4': '只做离间',
+    '2-1': '广交三晋', '2-2': '直言吕不韦', '2-3': '上书自辩', '2-4': '只做离间',
     '3-1': '拖延时日', '3-2': '上书——',
-    '4-1': '不叹', '4-2': '举荐韩非', '4-3': '附和王绾', '4-4': '委之属吏', '4-5': '官藏代焚', '4-6': '为扶苏缓颊',
+    '4-1': '叹', '4-2': '举荐韩非', '4-3': '独排众议', '4-4': '倾力推行', '4-5': '上焚书议', '4-6': '为扶苏缓颊',
     'cj-yaojia': '挺身力保',
     '5-1': '怒斥', '5-2': '拒之。宁死'
   }, rngLow);
@@ -415,7 +441,7 @@ function expect(name, actual, wantId, wantVariant) {
   else { fail++; console.log('✘ getOffer 透出异常：' + JSON.stringify(offer.slice(1).map(o => [o.action && o.action.id, o.usedCount, o.diminishing]))); }
   if (!g.check({ minChapter: 2 }).ok) { pass++; console.log('✔ 入宫请安（req minChapter:2）在序章不可用'); }
   else { fail++; console.log('✘ 入宫请安在序章应锁定'); }
-  // 无递减（卡牌 v2）：stub 发牌强制同一张 ACT-1（才学+3/声望+1/危机+2）连用 3 次，收益逐次完全相同，useCount 仍计次
+  // 无递减（卡牌 v2）：stub 发牌强制同一张 ACT-1（学识+4/声望+2/危机+2）连用 3 次，收益逐次完全相同，useCount 仍计次
   const deltas = [], useCounts = [];
   for (let k = 0; k < 3; k++) {
     g.offer = [{ type: 'key' }, { type: 'action', id: 'ACT-1' }];
@@ -423,7 +449,7 @@ function expect(name, actual, wantId, wantVariant) {
     useCounts.push(r.useCount);
     deltas.push(['caixue', 'shengwang', 'weiji'].map(kk => r.changes.find(c => c.k === kk).delta).join('/'));
   }
-  if (useCounts.join(',') === '1,2,3' && deltas.every(d => d === '3/1/2')) { pass++; console.log('✔ 行动结算生效且无递减：ACT-1 连用 3 次收益逐次相同（才学+3/声望+1/危机+2），useCount 1→3 照计'); }
+  if (useCounts.join(',') === '1,2,3' && deltas.every(d => d === '4/2/2')) { pass++; console.log('✔ 行动结算生效且无递减：ACT-1 连用 3 次收益逐次相同（学识+4/声望+2/危机+2），useCount 1→3 照计'); }
   else { fail++; console.log('✘ 行动结算异常：' + JSON.stringify({ useCounts, deltas })); }
   // 连用后 getOffer 透出：usedCount 照计，diminishing 恒 false（李斯无递减）
   g.offer = [{ type: 'key' }, { type: 'action', id: 'ACT-1' }];
@@ -520,7 +546,7 @@ function expect(name, actual, wantId, wantVariant) {
     '4-1': '物禁大盛', '4-2': '举荐韩非', '4-3': '独排众议', '4-4': '倾力推行', '4-5': '官藏代焚', '4-6': '为扶苏缓颊',
     'cj-yaojia': '挺身力保', 'cj-tuiyin': '再留一程',
     '5-1': '密遣心腹', '5-2': '拒之。宁死'
-  });
+  }, null, null);
   expect('密遣心腹（偏离≥46）', g.ending, 'E5');
   if (trace.some(t => t[0] === '5-1' && t[1].indexOf('密遣心腹') >= 0)) { pass++; console.log('✔ 偏离≥46 解锁特殊选项：密遣心腹，北联蒙恬'); }
   else { fail++; console.log('✘ 密遣选项未出现或被锁定'); }
@@ -581,7 +607,7 @@ function expect(name, actual, wantId, wantVariant) {
   g.choose(0); g.proceed(); // 连夜起草 → 3-1
   if (g.flags.liancao && g.eventId === '3-1') { pass++; console.log('✔ 连夜起草完成，进入 3-1'); }
   else { fail++; console.log('✘ 3-0 选项流向异常：' + g.eventId); }
-  g.attrs.caixue = 45;
+  g.attrs.caixue = 45; g.attrs.quanshi = 23; // 拖延时日（3-1-B）req 权势 23；上书门槛经连夜起草 -10 后为 38
   g.playCard(0); // 关键卡 → 3-1
   g.choose(1); g.proceed(); // 拖延时日 → 3-2
   g.playCard(0); // 关键卡 → 3-2
@@ -684,7 +710,7 @@ function expect(name, actual, wantId, wantVariant) {
 {
   const g = mkGame('normal', rngHigh);
   g.start();
-  g.attrs.weiji = 95; g.attrs.caifu = 50; // 散尽家财 req caifu 30，需达标才不锁
+  g.attrs.weiji = 95; g.attrs.caifu = 60; // v3.0：散尽家财 req 财富 55（旧 30 已按新量纲换算），需达标才不锁
   g.enterChapter(1);
   if (g.eventId === 'C-DEATH' && g.pendingEventId === '1-1' && g.currentRandom) { pass++; console.log('✔ 危机 95：章首替换为死亡判定事件 C-DEATH'); }
   else { fail++; console.log('✘ 死亡判定章首替换异常：' + g.eventId); }
@@ -755,6 +781,7 @@ function expect(name, actual, wantId, wantVariant) {
 /* ---------- 33. 死 Flag 兑现：zhitin → 2-2-A condAttrs 才学+3（GDD 8 章 2-2-A 设计备注） ---------- */
 {
   const g1 = driveTo('2-2', { '0-1': 1, '0-2': 1, '1-3': 0 }); // 细察秦国民情 → zhitin
+  g1.attrs.caixue = 40; // 留出 +3 的空间（学识上限 80，满值会被钳制而不产生结算条目）
   const r1 = g1.choose(0); // 灭诸侯、成帝业
   const hit1 = r1.changes.find(c => c.k === 'caixue' && c.delta === 3 && c.note);
   if (g1.flags.zhitin && hit1) { pass++; console.log('✔ 持【知秦】走 2-2-A：结算含 condAttrs 才学+3（' + hit1.note + '）'); }
@@ -774,6 +801,7 @@ function expect(name, actual, wantId, wantVariant) {
   if (g.flags.wangzhiwo) { pass++; } else { fail++; console.log('✘ wangzhiwo flag 未置位'); }
   g.playCard(0); g.choose(0); g.proceed();  // 2-3 上书自辩 → 2-4
   g.playCard(0); // 关键卡 → 2-4
+  g.attrs.quanshi = 40; g.attrs.zhengji = 20; // 4-4-A req 政绩 20；权势留出 +18/+10 的空间（上限 80）
   const r = g.choose(0);     // 2-4 全力经略（三选项均挂同一份 condAttrs）
   const hit = r.changes.find(c => c.k === 'quanshi' && c.delta === 10 && c.note);
   if (hit) { pass++; console.log('✔ 持【王知我】到 2-4：结算含 condAttrs 权势+10（' + hit.note + '）'); }
@@ -838,21 +866,21 @@ function expect(name, actual, wantId, wantVariant) {
 /* ---------- 37. yuwei：5-1-B 虚与委蛇后 5-2 非史实选项门槛 +5（GDD 5-1-B 结算注） ---------- */
 {
   const g1 = driveTo('5-1', { '0-1': 1, '3-1': 1 }); // 观鼠悟道（guanshu）+ 史实主线
-  g1.attrs.caixue = 67; // 介于原门槛 65 与 +5 后 70 之间
   const i1 = g1.getOptions().findIndex(o => o.opt.t.indexOf('虚与委蛇') >= 0);
   g1.choose(i1); g1.proceed();
+  g1.attrs.moulue = 62; // 5-1 选后设值：介于原门槛 60 与 +5 后 65 之间（62/65 → gap 3 → rate 70）
   const withYw = g1.getOptions().find(o => o.opt.t.indexOf('假意从之') >= 0);
-  if (g1.eventId === '5-2' && g1.flags.yuwei && withYw.risky && withYw.risky.rate === 70 && withYw.risky.unmet[0].need === 70) { pass++; console.log('✔ 虚与委蛇后 5-2「假意从之」门槛+5：才学 67/70 转险招（成功率 70%）'); }
+  if (g1.eventId === '5-2' && g1.flags.yuwei && withYw.risky && withYw.risky.rate === 70 && withYw.risky.unmet[0].need === 65) { pass++; console.log('✔ 虚与委蛇后 5-2「假意从之」门槛+5：韬略 62/65 转险招（成功率 70%）'); }
   else { fail++; console.log('✘ yuwei 门槛加成未生效'); }
   const alt = g1.findEvent('5-2').altSegs;
   if (alt && alt.flag === 'yuwei' && alt.segs.length > 0) { pass++; console.log('✔ 5-2 持 altSegs 话术变体（flag: yuwei，渲染分支归 UI）'); }
   else { fail++; console.log('✘ 5-2 altSegs 缺失'); }
   const g2 = driveTo('5-1', { '0-1': 1, '3-1': 1 });
-  g2.attrs.caixue = 67;
+  g2.attrs.moulue = 62;
   const i2 = g2.getOptions().findIndex(o => o.opt.t.indexOf('怒斥') >= 0);
   g2.choose(i2); g2.proceed();
   const noYw = g2.getOptions().find(o => o.opt.t.indexOf('假意从之') >= 0);
-  if (!g2.flags.yuwei && !noYw.locked && !noYw.risky) { pass++; console.log('✔ 对照：怒斥线才学 67 按原门槛 65 解锁（无锁无险）'); }
+  if (!g2.flags.yuwei && !noYw.locked && !noYw.risky) { pass++; console.log('✔ 对照：怒斥线韬略 62 按原门槛 60 解锁（无锁无险）'); }
   else { fail++; console.log('✘ yuwei 对照路线异常'); }
 }
 
@@ -1055,9 +1083,9 @@ function expect(name, actual, wantId, wantVariant) {
   }
   if (seen.join('→') === '3→2→1') { pass++; console.log('✔ 关键卡倒计时随行动卡递减：' + seen.join('→') + '→0'); }
   else { fail++; console.log('✘ 倒计时序列异常：' + seen.join('→')); }
-  // 第 3 次使用（卡牌 v2 无递减）：收益与首次完全相同（才学+3/声望+1），代价危机+2 不变
+  // 第 3 次使用（卡牌 v2 无递减）：收益与首次完全相同（学识+4/声望+2），代价危机+2 不变
   const d3cx = r.changes.find(c => c.k === 'caixue'), d3sw = r.changes.find(c => c.k === 'shengwang'), d3wj = r.changes.find(c => c.k === 'weiji');
-  if (r.useCount === 3 && d3cx.delta === 3 && d3sw.delta === 1 && d3wj.delta === 2) { pass++; console.log('✔ 第 3 次收益与首次完全相同（无递减：才学+3 声望+1），代价危机+2 不变'); }
+  if (r.useCount === 3 && d3cx.delta === 4 && d3sw.delta === 2 && d3wj.delta === 2) { pass++; console.log('✔ 第 3 次收益与首次完全相同（无递减：学识+4 声望+2），代价危机+2 不变'); }
   else { fail++; console.log('✘ 连用收益异常：' + JSON.stringify(r.changes)); }
   // 归零强制抉择：停在 0-1 事件页（phase 'event'），未自动 choose、未推进；成就「时不我待」解锁
   if (r.forcedKey === true && g.phase === 'event' && g.eventId === '0-1' && !r.route && !g.flags.guanshu) {
@@ -1148,10 +1176,10 @@ function expect(name, actual, wantId, wantVariant) {
 }
 
 {
-  // 5. 行动卡险招：ACT-22「修书吕门」需才学 45，才学 40（差 5 → 50%）入池带 risky；失败徒劳+计次+推进，成功正常结算
+  // 5. 行动卡险招：ACT-22「修书吕门」需学识 48，学识 43（差 5 → 50%）入池带 risky；失败徒劳+计次+推进，成功正常结算
   // 险招骰改走 risk 流：常量骰经 streams.risk 注入（0.8 → roll 81 失败；0.3 → roll 31 成功）
   const g1 = mkGame('normal', () => 0.8, { risk: () => 0.8 });
-  g1.randomOn = false; g1.start(); g1.enterChapter(2); g1.attrs.caixue = 40;
+  g1.randomOn = false; g1.start(); g1.enterChapter(2); g1.attrs.caixue = 43; // ACT-22 req 48，gap 5→rate 50
   g1.beginRounds();
   g1.offer = [{ type: 'key' }, { type: 'action', id: 'ACT-22' }];
   const off1 = g1.getOffer();
@@ -1159,11 +1187,11 @@ function expect(name, actual, wantId, wantVariant) {
   const okActFail = off1[1].risky && off1[1].risky.rate === 50 && r1.failed === true && r1.text === '徒劳一场。'
     && r1.useCount === 1 && r1.changes.some(c => c.k === 'weiji' && c.delta === 3) && r1.route && r1.route.type === 'round';
   const g2 = mkGame('normal', () => 0.3, { risk: () => 0.3 });
-  g2.randomOn = false; g2.start(); g2.enterChapter(2); g2.attrs.caixue = 40;
+  g2.randomOn = false; g2.start(); g2.enterChapter(2); g2.attrs.caixue = 43; // ACT-22 req 48，gap 5→rate 50
   g2.beginRounds();
   g2.offer = [{ type: 'key' }, { type: 'action', id: 'ACT-22' }];
   const r2 = g2.playCard(1);
-  const okActSucc = r2 && !r2.failed && r2.risk.roll === 31 && g2.attrs.caixue === 41; // 修书吕门 caixue+1（卡牌 v2 缩窄）
+  const okActSucc = r2 && !r2.failed && r2.risk.roll === 31 && g2.attrs.caixue === 45; // ACT-22 学识+2
   if (okActFail && okActSucc) { pass++; console.log('✔ 行动卡险招：入池带 risky（50%）；失败徒劳危机+3计次推进，成功 roll 31 正常结算'); }
   else { fail++; console.log('✘ 行动卡险招异常：' + JSON.stringify({ f: okActFail, s: okActSucc, roll: r2 && r2.risk && r2.risk.roll })); }
 }
@@ -1176,12 +1204,12 @@ function expect(name, actual, wantId, wantVariant) {
   g.beginRounds();
   const noCaifuCards = g.getOffer().slice(1).every(o => !(o.action && o.action.req && o.action.req.caifu));
   const r5 = D.RANDOM_EVENTS.find(e => e.id === 'R-5');
-  g.currentRandom = r5; g.eventId = 'R-5'; g.phase = 'event'; g.attrs.caixue = 45; // 「拦住穷究其言」需 50，差 5 → 50%
+  g.currentRandom = r5; g.eventId = 'R-5'; g.phase = 'event'; g.attrs.moulue = 40; // 「拦住穷究其言」req 韬略 45，gap 5 → 50%
   const opts5 = g.getOptions();
-  const r = g.choose(2); // roll 31 ≤ 50 成功：caixue+3
-  if (noCaifuCards && opts5[2].risky && opts5[2].risky.rate === 50 && r && !r.failed && r.risk.success && g.attrs.caixue === 48) {
-    pass++; console.log('✔ 硬锁不变（caifu 支付卡财富 0 不入池）；际遇险招成功（roll 31 ≤ 50，才学 45→48）');
-  } else { fail++; console.log('✘ 硬锁/际遇险招异常：' + JSON.stringify({ noCaifuCards, r5rate: opts5[2].risky && opts5[2].risky.rate, failed: r && r.failed })); }
+  const r = g.choose(2); // roll 31 ≤ 50 成功：学识+5
+  if (noCaifuCards && opts5[2].risky && opts5[2].risky.rate === 50 && r && !r.failed && r.risk.success && g.attrs.caixue === 45) {
+    pass++; console.log('✔ 硬锁不变（caifu 支付卡财富 0 不入池）；际遇险招成功（roll 31 ≤ 50，韬略 40 搏 45，学识 40→45）');
+  } else { fail++; console.log('✘ 硬锁/际遇险招异常：' + JSON.stringify({ noCaifuCards, r5rate: opts5[2].risky && opts5[2].risky.rate, failed: r && r.failed, caixue: g.attrs.caixue })); }
 }
 
 /* ---------- 45c. 蓄势（v1.6）：放弃出牌换下一次事件抉择险招 +10，限一次、抉择后清空 ---------- */
@@ -1298,27 +1326,36 @@ function expect(name, actual, wantId, wantVariant) {
   } else { fail++; console.log('✘ 章末选项门槛异常：blocked=' + blocked + ' r2text=' + (r2 && r2.text || '').slice(0, 8)); }
 }
 
-/* ---------- 46. 行动卡数据卫生（卡牌 v2 + 抉择卡）：76 个行动 eff 单项 ≤±8（上限随 ATTRS max 缩放，现全维度 100 即 ≤±8）、zg ≤±5、带 chapters；抉择卡逐选项同口径检查 ---------- */
+/* ---------- 46. 行动卡数据卫生（十维版 + 抉择卡）：103 个行动 eff 单项收进统一幅度带
+ * （九维 ±2~±6、危机仪表 ±1~±5、财富收入 ≤+9 且支出走 2/3/5/6/8/9/12 支付档）、zg ≤±5、带 chapters；
+ * 抉择卡逐选项同口径检查；每章池 20/26/32/36/40/45/44 ---------- */
 {
   const bad = [];
-  const amax = {}; D.ATTRS.forEach(a => { amax[a.k] = a.max || 100; });
+  const CAIFU_COSTS = [-2, -3, -5, -6, -8, -9, -12];
   D.ACTIONS.forEach(a => {
     if (!Array.isArray(a.chapters) || a.chapters.length !== 2) bad.push(a.id + ' 缺 chapters');
     // 抉择卡无顶层 eff，逐选项检查；普通卡查自身 eff
     const effList = a.choice ? (a.choice.options || []).map(o => o.eff || {}) : [a.eff || {}];
     effList.forEach(eff => {
-    Object.keys(eff.attrs || {}).forEach(k => {
-      const lim = Math.max(8, Math.round((amax[k] || 100) * 0.08));
-      if (Math.abs(eff.attrs[k]) > lim) bad.push(a.id + ' ' + k + '=' + eff.attrs[k]);
-    });
-    if (eff.zg && Math.abs(eff.zg) > 5) bad.push(a.id + ' zg=' + eff.zg);
+      Object.keys(eff.attrs || {}).forEach(k => {
+        const v = eff.attrs[k];
+        if (k === 'caifu') {
+          if (v > 0 && v > 9) bad.push(a.id + ' caifu=' + v);
+          if (v < 0 && CAIFU_COSTS.indexOf(v) < 0) bad.push(a.id + ' caifu=' + v);
+        } else if (k === 'weiji') {
+          if (Math.abs(v) > 5) bad.push(a.id + ' weiji=' + v);
+        } else if (Math.abs(v) > 6) {
+          bad.push(a.id + ' ' + k + '=' + v);
+        }
+      });
+      if (eff.zg && Math.abs(eff.zg) > 5) bad.push(a.id + ' zg=' + eff.zg);
       if (eff.flags || eff.rmflags || eff.hist || eff.merit) bad.push(a.id + ' 干扰结局树字段');
     });
   });
   const poolSizes = [];
   for (let ci = 0; ci <= 6; ci++) poolSizes.push(D.ACTIONS.filter(a => a.chapters[0] <= ci && ci <= a.chapters[1]).length);
-  const poolExpect = [18, 19, 19, 19, 19, 19, 17];
-  if (D.ACTIONS.length === 76 && bad.length === 0 && poolSizes.every((n, i) => n === poolExpect[i])) { pass++; console.log('✔ 76 个行动数据卫生（卡牌 v2 + 12 抉择卡）：单项 ≤±8、zg ≤±5、每章池 ' + poolExpect.join('/') + '（实测 ' + poolSizes.join('/') + '）'); }
+  const poolExpect = [20, 26, 32, 36, 40, 44, 43]; // 2026-10-27:侍疾于宫 cap [2,4](章5/6 各 -1)
+  if (D.ACTIONS.length === 103 && bad.length === 0 && poolSizes.every((n, i) => n === poolExpect[i])) { pass++; console.log('✔ 103 个行动数据卫生（十维幅度带 + 12 抉择卡）：九维 ±6、危机 ±5、财富支付档、每章池 ' + poolExpect.join('/') + '（实测 ' + poolSizes.join('/') + '）'); }
   else { fail++; console.log('✘ 行动数据卫生异常：' + (bad.join('；') || '池大小 ' + poolSizes.join('/') + ' 总数 ' + D.ACTIONS.length)); }
 }
 
@@ -1400,6 +1437,7 @@ function expect(name, actual, wantId, wantVariant) {
   else { fail++; console.log('✘ 无旗对照异常：' + (gc.ending && gc.ending.id + '/' + gc.ending.variant)); }
   // (d) 4-6-C 埋点：附议重罚扶苏 → 置 mtdi，结算条目带注记
   const gd = driveTo('4-6', { '3-1': 1 });
+  gd.attrs.zhengji = 60; // 4-6-C「附议重罚」req 政绩 60
   const iC = gd.getOptions().findIndex(o => o.opt.t.indexOf('附议重罚') >= 0);
   const rd = gd.choose(iC);
   if (gd.flags.mtdi && rd.changes.some(c => c.note && c.note.indexOf('蒙恬') >= 0)) { pass++; console.log('✔ 4-6-C 埋点：置 Flag【蒙恬敌意】，结算注记「' + rd.changes.find(c => c.note).note + '」'); }
@@ -1490,25 +1528,27 @@ function expect(name, actual, wantId, wantVariant) {
   else { fail++; console.log('✘ catch-all 异常：' + JSON.stringify(r)); }
 }
 
-/* ---------- 56. 属性上限表（v1.8）：attrMax 全 11 维均 100（引擎保留 per-attr max 机制，李斯不再声明 max） ---------- */
+/* ---------- 56. 属性上限表（v3.0 十维）：九维 max 80，危机/辩才（保留键）100 ---------- */
 {
   const g = mkGame('normal', rngHigh);
-  const keys = ['tupo', 'wuli', 'caixue', 'moulue', 'biancai', 'caifu', 'shengwang', 'quanshi', 'zhengji', 'junxin', 'weiji'];
-  const bad = keys.filter(k => g.attrMax(k) !== 100);
-  if (bad.length === 0) { pass++; console.log('✔ attrMax：全 11 维均 100（per-attr max 机制保留，李斯不声明 max）'); }
-  else { fail++; console.log('✘ attrMax 异常：' + bad.map(k => k + '=' + g.attrMax(k)).join('、')); }
+  const keys80 = ['tupo', 'wuli', 'caixue', 'moulue', 'caifu', 'shengwang', 'quanshi', 'zhengji', 'junxin'];
+  const bad = keys80.filter(k => g.attrMax(k) !== 80).map(k => k + '=' + g.attrMax(k));
+  if (g.attrMax('weiji') !== 100) bad.push('weiji=' + g.attrMax('weiji'));
+  if (g.attrMax('biancai') !== 100) bad.push('biancai=' + g.attrMax('biancai'));
+  if (bad.length === 0) { pass++; console.log('✔ attrMax：九维 80、危机 100、辩才（保留键）100'); }
+  else { fail++; console.log('✘ attrMax 异常：' + bad.join('、')); }
 }
 
-/* ---------- 57. 财富钳制：applyEff 大额增益封顶 100、大额扣减钳 0（_clampA 走 per-attr max，0–100 标尺） ---------- */
+/* ---------- 57. 财富钳制：applyEff 大额增益封顶 80（per-attr max）、大额扣减钳 0 ---------- */
 {
   const g = mkGame('normal', rngHigh);
   g.start();
   g.attrs.caifu = 80;
-  g.applyEff({ attrs: { caifu: 50 } });  // 80+50 → 封顶 100
+  g.applyEff({ attrs: { caifu: 50 } });  // 80+50 → 封顶 80
   const top = g.attrs.caifu;
   g.applyEff({ attrs: { caifu: -200 } }); // → 钳 0
   const bottom = g.attrs.caifu;
-  if (top === 100 && bottom === 0) { pass++; console.log('✔ 财富钳制：80+50 封顶 100，再 -200 钳 0'); }
+  if (top === 80 && bottom === 0) { pass++; console.log('✔ 财富钳制：80+50 封顶 80，再 -200 钳 0'); }
   else { fail++; console.log('✘ 财富钳制异常：上界 ' + top + ' / 下界 ' + bottom); }
 }
 
@@ -1646,18 +1686,18 @@ function expect(name, actual, wantId, wantVariant) {
   else { fail++; console.log('✘ 病亡异常：' + JSON.stringify({ dead, eNormal, alive, tupo: gs.attrs.tupo })); }
 }
 
-/* ---------- 63. caifu 恒为硬门槛（v1.8）：C-DEATH「散尽家财」req 财富 30——29 锁定（非险招），30 可选 ---------- */
+/* ---------- 63. caifu 恒为硬门槛（v3.0）：C-DEATH「散尽家财」req 财富 55——54 锁定（非险招），55 可选 ---------- */
 {
   const g = mkGame('normal', rngHigh);
   g.randomOn = false; g.start();
-  g.attrs.weiji = 95; g.attrs.caifu = 29;
+  g.attrs.weiji = 95; g.attrs.caifu = 54;
   g.enterChapter(1); g.beginEvents();
   g.playCard(0); // 关键卡 → C-DEATH
   const find = () => g.getOptions().find(o => o.opt.t.indexOf('散尽家财') >= 0);
-  const low = find();           // 29 < 30：硬锁，不转险招
-  g.attrs.caifu = 30;
-  const high = find();          // 30 达标：可选
-  if (low && low.locked === true && !low.risky && high && !high.locked && !high.risky) { pass++; console.log('✔ caifu 硬门槛：财富 29「散尽家财」锁定（' + (low.reason || '无原因') + '，非险招），30 解锁'); }
+  const low = find();           // 54 < 55：硬锁，不转险招
+  g.attrs.caifu = 55;
+  const high = find();          // 55 达标：可选
+  if (low && low.locked === true && !low.risky && high && !high.locked && !high.risky) { pass++; console.log('✔ caifu 硬门槛：财富 54「散尽家财」锁定（' + (low.reason || '无原因') + '，非险招），55 解锁'); }
   else { fail++; console.log('✘ caifu 硬门槛异常：' + JSON.stringify({ low: low && [low.locked, !!low.risky], high: high && [high.locked, !!high.risky] })); }
 }
 
@@ -1677,48 +1717,48 @@ function expect(name, actual, wantId, wantVariant) {
   if (aOk) { pass++; console.log('✔ 新分支 2-2「献并国之策」：谋略 54 转险招（70%）/ 55 直选，置【谋国】→ 2-3'); }
   else { fail++; console.log('✘ 2-2 新分支异常：' + JSON.stringify({ low: aLow && !!aLow.risky, flag: !!ga.flags.mouguo, ev: ga.eventId })); }
 
-  // (b) 3-2 第 4 选项「仗剑出关」req 武力55 → E3 新变体「任侠去国」
+  // (b) 3-2 第 4 选项「仗剑出关」req 武力63 → E3 新变体「任侠去国」
   const gb = driveTo('3-2', { '3-1': 1 }); // 拖延时日 → 3-2
-  gb.attrs.wuli = 54;
+  gb.attrs.wuli = 62;
   const bLow = gb.getOptions().find(o => o.opt.t.indexOf('仗剑出关') >= 0);
-  gb.attrs.wuli = 55;
+  gb.attrs.wuli = 63;
   const bIdx = gb.getOptions().findIndex(o => o.opt.t.indexOf('仗剑出关') >= 0);
   const bHigh = gb.getOptions()[bIdx];
   gb.choose(bIdx); gb.proceed();
   const bOk = bLow && !bLow.locked && bLow.risky && bLow.risky.rate === 70
     && bHigh && !bHigh.locked && !bHigh.risky
     && gb.ending && gb.ending.id === 'E3' && gb.ending.variant === 'renxia' && gb.ending.name === '任侠去国';
-  if (bOk) { pass++; console.log('✔ 新分支 3-2「仗剑出关」：武力 54 转险招 / 55 直选 → E3/renxia「任侠去国」'); }
+  if (bOk) { pass++; console.log('✔ 新分支 3-2「仗剑出关」：武力 62 转险招 / 63 直选 → E3/renxia「任侠去国」'); }
   else { fail++; console.log('✘ 3-2 新分支异常：' + JSON.stringify({ low: bLow && !!bLow.risky, end: gb.ending && (gb.ending.id + '/' + gb.ending.variant) })); }
 
-  // (c) 4-3（郡县之辩）第 3 选项「廷辩折儒——舌战淳于越」req 辩才55 → to 4-4
+  // (c) 4-3（郡县之辩）第 3 选项「廷辩折儒——舌战淳于越」req 韬略55 → to 4-4
   const gc = driveTo('4-3', { '3-1': 1 });
-  gc.attrs.biancai = 54;
+  gc.attrs.moulue = 54;
   const cLow = gc.getOptions().find(o => o.opt.t.indexOf('廷辩折儒') >= 0);
-  gc.attrs.biancai = 55;
+  gc.attrs.moulue = 55;
   const cIdx = gc.getOptions().findIndex(o => o.opt.t.indexOf('廷辩折儒') >= 0);
   const cHigh = gc.getOptions()[cIdx];
   gc.choose(cIdx); gc.proceed();
   const cOk = cLow && !cLow.locked && cLow.risky && cLow.risky.rate === 70
     && cHigh && !cHigh.locked && !cHigh.risky
     && gc.eventId === '4-4';
-  if (cOk) { pass++; console.log('✔ 新分支 4-3「廷辩折儒」：辩才 54 转险招 / 55 直选 → 4-4'); }
+  if (cOk) { pass++; console.log('✔ 新分支 4-3「廷辩折儒」：韬略 54 转险招 / 55 直选 → 4-4'); }
   else { fail++; console.log('✘ 4-3 新分支异常：' + JSON.stringify({ low: cLow && !!cLow.risky, ev: gc.eventId })); }
 
-  // (d) 6-2 第 4 选项「历陈政绩，请归相印」req 政绩38（v2.1.0 再校准：原 45 循史口径仅 3% 可达，见 #66 注）→ E4 新变体「功成名遂」
+  // (d) 6-2 第 4 选项「历陈政绩，请归相印」req 政绩40 → E4 新变体「功成名遂」
   const gd = mkGame('normal', rngHigh);
   gd.randomOn = false; gd.start(); gd.enterChapter(6); gd.eventId = '6-2';
-  gd.attrs.zhengji = 37;
+  gd.attrs.zhengji = 39;
   gd.beginRounds(); gd.playCard(0); // 关键卡 → 6-2
   const dLow = gd.getOptions().find(o => o.opt.t.indexOf('历陈政绩') >= 0);
-  gd.attrs.zhengji = 38;
+  gd.attrs.zhengji = 40;
   const dIdx = gd.getOptions().findIndex(o => o.opt.t.indexOf('历陈政绩') >= 0);
   const dHigh = gd.getOptions()[dIdx];
   gd.choose(dIdx); gd.proceed();
   const dOk = dLow && !dLow.locked && dLow.risky && dLow.risky.rate === 70
     && dHigh && !dHigh.locked && !dHigh.risky
     && gd.ending && gd.ending.id === 'E4' && gd.ending.variant === 'gongcheng' && gd.ending.name === '功成名遂';
-  if (dOk) { pass++; console.log('✔ 新分支 6-2「历陈政绩，请归相印」：政绩 37 转险招 / 38 直选 → E4/gongcheng「功成名遂」'); }
+  if (dOk) { pass++; console.log('✔ 新分支 6-2「历陈政绩，请归相印」：政绩 39 转险招 / 40 直选 → E4/gongcheng「功成名遂」'); }
   else { fail++; console.log('✘ 6-2 新分支异常：' + JSON.stringify({ low: dLow && !!dLow.risky, end: gd.ending && (gd.ending.id + '/' + gd.ending.variant) })); }
 }
 
@@ -1736,31 +1776,30 @@ function expect(name, actual, wantId, wantVariant) {
   else { fail++; console.log('✘ 回溯病况异常：sick=' + sick + ' ok=' + ok + ' ill=' + JSON.stringify(g.ill) + ' age=' + g.age); }
 }
 
-/* ---------- 66. 政绩经济（v2.1.0 扩源）：卡侧 7 源（补 ch1/ch5/ch6 三处此前空窗）/ 事件侧 hist 合计 30 / ACT-49 武力+3 / ch3·ch5 不再零财富源 ---------- */
+/* ---------- 66. 政绩经济（v3.0 十维）：卡侧 15 源（ACT-11/21/32/33/62 各 4，ACT-34/35 各 6，ACT-77~84 各 6）/
+ * 事件侧 hist 恰 4 处各 18（合计 72）/ ACT-49 武力+6 / ch3·ch5 不再零财富源 ---------- */
 {
-  // (a) 行动卡 zhengji 源（v2.1.0）：ACT-11(ch1 督办粮簿)/21(ch3)/32/33/34/35(ch5)/62(ch6)，
-  //     值 1/1/1/1/2/2/1 —— 此前 ch1/ch2/ch4/ch6/ch7 五章零供给，6-2「历陈政绩」在 ch6 结算时
-  //     只能靠 ch5 一章堆到 45（循史口径实测 3% 可达），扩源后门槛下调至 38（41% 可达）。
+  // (a) 行动卡 zhengji 源（v3.0）：旧卡重排 + 新增 8 张政绩卡，total 80（初始 0 + 池 80 = 上限 80）
   const zjCards = D.ACTIONS.filter(a => a.eff && a.eff.attrs && a.eff.attrs.zhengji).map(a => a.id + ':' + a.eff.attrs.zhengji).sort();
-  const cardsOk = JSON.stringify(zjCards) === JSON.stringify(['ACT-11:1', 'ACT-21:1', 'ACT-32:1', 'ACT-33:1', 'ACT-34:2', 'ACT-35:2', 'ACT-62:1']);
-  // (b) 事件侧 hist 政绩源：恰 2-4+5 / 4-3+10 / 4-4+10 / 6-1+5 四处，合计 30（≥30）
+  const cardsOk = JSON.stringify(zjCards) === JSON.stringify(['ACT-11:4', 'ACT-21:4', 'ACT-32:4', 'ACT-33:4', 'ACT-34:6', 'ACT-35:6', 'ACT-62:4', 'ACT-77:6', 'ACT-78:6', 'ACT-79:6', 'ACT-80:6', 'ACT-81:6', 'ACT-82:6', 'ACT-83:6', 'ACT-84:6'].sort());
+  // (b) 事件侧 hist 政绩源：恰 2-4 / 4-3 / 4-4 / 6-1 四处各 +18，合计 72
   const zjEvents = [];
   D.CHAPTERS.forEach(ch => (ch.events || []).forEach(ev => ev.options.forEach(o => { if (o.eff && o.eff.attrs && o.eff.attrs.zhengji) zjEvents.push(ev.id + ':' + o.eff.attrs.zhengji); })));
   const zjSum = zjEvents.reduce((s, x) => s + Number(x.split(':')[1]), 0);
-  const eventsOk = JSON.stringify(zjEvents.slice().sort()) === JSON.stringify(['2-4:5', '4-3:10', '4-4:10', '6-1:5'].slice().sort()) && zjSum >= 30;
-  if (cardsOk && eventsOk) { pass++; console.log('✔ 政绩经济存在性：卡侧 7 源（' + zjCards.join('、') + '，覆盖 ch1/3/5/6），事件侧 hist 恰 4 处合计 ' + zjSum + '（≥30）'); }
+  const eventsOk = JSON.stringify(zjEvents.slice().sort()) === JSON.stringify(['2-4:18', '4-3:18', '4-4:18', '6-1:18'].slice().sort()) && zjSum >= 72;
+  if (cardsOk && eventsOk) { pass++; console.log('✔ 政绩经济存在性：卡侧 15 源（' + zjCards.join('、') + '，覆盖 ch1~ch6），事件侧 hist 恰 4 处各 18、合计 ' + zjSum + '（≥72）'); }
   else { fail++; console.log('✘ 政绩经济异常：卡=' + zjCards.join('、') + ' 事件=' + zjEvents.join('、')); }
-  // (c) ACT-49 习剑强身：武力 +3（体魄+1、财富-1 不变）
+  // (c) ACT-49 习剑强身：武力 +6（体魄+3、财富-2）
   const a49 = D.ACTIONS.find(a => a.id === 'ACT-49');
-  if (a49.eff.attrs.wuli === 3 && a49.eff.attrs.tupo === 1 && a49.eff.attrs.caifu === -1) { pass++; console.log('✔ ACT-49 习剑强身：武力+3（体魄+1 财富-1 不变）'); }
+  if (a49.eff.attrs.wuli === 6 && a49.eff.attrs.tupo === 3 && a49.eff.attrs.caifu === -2) { pass++; console.log('✔ ACT-49 习剑强身：武力+6（体魄+3 财富-2）'); }
   else { fail++; console.log('✘ ACT-49 异常：' + JSON.stringify(a49.eff.attrs)); }
-  // (d) ch3/ch5 章池不再零财富源：ACT-57 鬻字易米 caifu+2（ch3 专属）、ACT-61 变卖珍玩 caifu+3（ch5 专属）
+  // (d) ch3/ch5 章池不再零财富源：ACT-57 鬻字易米 caifu+3（ch3 专属）、ACT-61 变卖珍玩 caifu+5（ch5 专属）
   const a57 = D.ACTIONS.find(a => a.id === 'ACT-57'), a61 = D.ACTIONS.find(a => a.id === 'ACT-61');
-  const ch3ok = a57.name === '鬻字易米' && a57.eff.attrs.caifu === 2 && a57.chapters[0] === 3 && a57.chapters[1] === 3;
-  const ch5ok = a61.name === '变卖珍玩' && a61.eff.attrs.caifu === 3 && a61.chapters[0] === 5 && a61.chapters[1] === 5;
+  const ch3ok = a57.name === '鬻字易米' && a57.eff.attrs.caifu === 3 && a57.chapters[0] === 3 && a57.chapters[1] === 3;
+  const ch5ok = a61.name === '变卖珍玩' && a61.eff.attrs.caifu === 5 && a61.chapters[0] === 5 && a61.chapters[1] === 5;
   const ch3src = D.ACTIONS.filter(a => a.chapters[0] <= 3 && 3 <= a.chapters[1] && a.eff && a.eff.attrs && a.eff.attrs.caifu > 0).length;
   const ch5src = D.ACTIONS.filter(a => a.chapters[0] <= 5 && 5 <= a.chapters[1] && a.eff && a.eff.attrs && a.eff.attrs.caifu > 0).length;
-  if (ch3ok && ch5ok && ch3src > 0 && ch5src > 0) { pass++; console.log('✔ ch3/ch5 财富源：ACT-57 鬻字易米 caifu+2、ACT-61 变卖珍玩 caifu+3（两章不再零财富源）'); }
+  if (ch3ok && ch5ok && ch3src > 0 && ch5src > 0) { pass++; console.log('✔ ch3/ch5 财富源：ACT-57 鬻字易米 caifu+3、ACT-61 变卖珍玩 caifu+5（两章不再零财富源）'); }
   else { fail++; console.log('✘ ch3/ch5 财富源异常：' + JSON.stringify({ ch3ok, ch5ok, ch3src, ch5src })); }
 }
 
@@ -1776,9 +1815,9 @@ function expect(name, actual, wantId, wantVariant) {
   const enterOk = !!(r1 && r1.kind === 'choice' && g.phase === 'choice' && v && v.options.length === 3 && v.segs.length >= 2);
   const cancelOk = g.cancelChoice() && g.phase === 'round' && (g.actionUses['ACT-65'] || 0) === 0 && g.keyRoundsLeft === rl0;
   g.playCard(1);
-  const r2 = g.chooseCardOption(0);   // 倾囊相济：caifu-5 shengwang+3
-  const settleOk = !!(r2 && r2.useCount === 1 && g.attrs.caifu === cf0 - 5 && g.attrs.shengwang === sw0 + 3 && g.keyRoundsLeft === rl0 - 1 && g.phase !== 'choice');
-  if (enterOk && cancelOk && settleOk) { pass++; console.log('✔ 抉择卡全流程：进入挂起/取消不耗轮/选项结算（caifu-5 shengwang+3）+计次+倒计时'); }
+  const r2 = g.chooseCardOption(0);   // 倾囊相济：caifu-8 shengwang+4
+  const settleOk = !!(r2 && r2.useCount === 1 && g.attrs.caifu === cf0 - 8 && g.attrs.shengwang === sw0 + 4 && g.keyRoundsLeft === rl0 - 1 && g.phase !== 'choice');
+  if (enterOk && cancelOk && settleOk) { pass++; console.log('✔ 抉择卡全流程：进入挂起/取消不耗轮/选项结算（caifu-8 shengwang+4）+计次+倒计时'); }
   else { fail++; console.log('✘ 抉择卡流程异常：' + JSON.stringify({ enterOk: enterOk, cancelOk: cancelOk, settleOk: settleOk })); }
 }
 /* ---------- 49. 轮次存档（v2.2.0）：exportSave 精确到经营轮次/相位，importSave 回到存档那一刻 ---------- */

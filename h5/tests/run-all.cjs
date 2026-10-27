@@ -23,6 +23,7 @@ const BROWSER = [
   'audio.cjs', 'voice.cjs', 'reveal.cjs', 'altsegs.cjs', 'ending.cjs',
   'settings.cjs', 'hardcore.cjs', 'gallery.cjs', 'tapcloud.cjs',
   'tapcloud-conflict.cjs', 'corrupt-store.cjs', 'a11y-keyboard.cjs', 'wheel.cjs',
+  'ads.cjs',
   // dev 冒烟也进总览:它自己会起一个临时 dev server,不需要 dist
   'dev-check.cjs',
 ];

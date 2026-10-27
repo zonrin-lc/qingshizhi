@@ -281,6 +281,77 @@ async function endingPages() {
   }, { enter: false, viewport: [874, 402, 2] });
 }
 
+/* ---------------- 际遇(随机突发事件) ----------------
+ * 际遇是随机事件:每回合 40% 概率、每章至多 2 次(GDD)。没法"恰好"等到它,
+ * 所以这里直接把一章的随机池里第一张随机事件挂成 currentRandom,再走真实
+ * renderEvent() 渲染 —— 标题「际遇 · 随机事件——XXX」、选项、底部停靠带全是真的,
+ * 只是这一局的际遇是摆出来的(与结局页用 finishEnding+renderEnding 摆末态同口径)。
+ * 输出:手机-14-际遇.jpg */
+async function encounterShot() {
+  await withPage(async ({ evaluate, cdp, sessionId }) => {
+    await sleep(1400);
+    await evaluate(CLICK('.menu__item--start'));
+    await sleep(700);
+    await evaluate(CLICK('.selenter'));
+    await sleep(1500);
+    await evaluate(`(() => { const m = document.querySelector('.stage__main'); if (m) m.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); return true; })()`);
+    await sleep(800);
+
+    const r = await evaluate(`(async () => {
+      const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+      const g = window.__QS__.game, s = window.__QS__.session;
+      const deck = (g.d.RANDOM_EVENTS || []).filter((e) => g.chapterIdx >= e.chapters[0] && g.chapterIdx <= e.chapters[1]);
+      const ev = deck[0] || (g.d.RANDOM_EVENTS || [])[0];
+      if (!ev) return { ok: false, why: 'RANDOM_EVENTS 为空' };
+      g.currentRandom = ev;
+      g.eventId = ev.id;
+      g.phase = 'event';
+      s.renderEvent();
+      await sleep(2400);                       // 等渐显完、选项挂上
+      const t = document.querySelector('.sec__title, .stage__title');
+      return { ok: true, ev: ev.id, title: t ? t.textContent : '' };
+    })()`);
+    console.log('  际遇:', JSON.stringify(r));
+    if (r && r.ok) await grab(cdp, sessionId, '手机-14-际遇');
+  }, { enter: false, viewport: [874, 402, 2] });
+}
+
+/* ---------------- 历史修正(章末修正浮层) ----------------
+ * 历史修正出现在章末:掷骰决定是否改写本章已发生的事,伴属性变化(engine.js 的
+ * correctionContinue / renderCorrection)。同样没法"恰好"等到,这里直接从本章剧本的
+ * CORRECTIONS 池挑一条带 eff 的,套真实 correctionEff+applyEff 算出属性变化,
+ * 再走真实 renderCorrection() 渲染「历史修正 ｜ XXX」浮层(算分与界面全真,只是
+ * 这一局的修正被摆出来了)。applyEff 会动 attrs,渲染后还原,纯防御性。
+ * 输出:手机-15-历史修正.jpg */
+async function correctionShot() {
+  await withPage(async ({ evaluate, cdp, sessionId }) => {
+    await sleep(1400);
+    await evaluate(CLICK('.menu__item--start'));
+    await sleep(700);
+    await evaluate(CLICK('.selenter'));
+    await sleep(1500);
+    await evaluate(`(() => { const m = document.querySelector('.stage__main'); if (m) m.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); return true; })()`);
+    await sleep(800);
+
+    const r = await evaluate(`(async () => {
+      const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+      const g = window.__QS__.game, s = window.__QS__.session;
+      const c = (g.d.CORRECTIONS || []).find((x) => x.eff && x.segs) || (g.d.CORRECTIONS || [])[0];
+      if (!c) return { ok: false, why: 'CORRECTIONS 为空' };
+      const save = JSON.parse(JSON.stringify({ attrs: g.attrs, dev: g.dev, zg: g.zg }));
+      const changes = g.applyEff(g.correctionEff(c));
+      g.correction = { title: c.title, segs: c.segs, changes: changes, forced: g.checkDeath(changes) };
+      s.renderCorrection(g.correction);
+      Object.assign(g.attrs, save.attrs); g.dev = save.dev; g.zg = save.zg;   // 还原(防御性)
+      await sleep(700);
+      const t = document.querySelector('.settle__title, .overlay__title');
+      return { ok: true, title: c.title, shown: t ? t.textContent : '' };
+    })()`);
+    console.log('  历史修正:', JSON.stringify(r));
+    if (r && r.ok) await grab(cdp, sessionId, '手机-15-历史修正');
+  }, { enter: false, viewport: [874, 402, 2] });
+}
+
 (async () => {
   console.log('出图到', OUT);
   if (want('主菜单') || want('选择页') || want('对局页') || want('结算') || want('事件') || want('设置') || want('存档页') || want('图鉴')) {
@@ -291,5 +362,6 @@ async function endingPages() {
   if (want('险招徽章')) await riskyBadge();
   if (want('章首暗账') || want('章末结算')) await inGameStates();
   if (want('结局页')) await endingPages();
+  if (ONLY === 'extra' || want('际遇') || want('历史修正')) { await encounterShot(); await correctionShot(); }
   console.log('完成');
 })();

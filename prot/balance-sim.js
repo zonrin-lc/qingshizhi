@@ -120,9 +120,9 @@ const NITIAN_PREF = NITIAN_PREFS[SCEN] || NITIAN_PREFS.lisi;
 const WEILIAN_GATES = {
   lisi:      { quanshi: 60, caixue: 60, moulue: 0, wSafe: 70, wW: 1.2 },
   jingke:    { quanshi: 15, caixue: 45, moulue: 0, wSafe: 60, wW: 1.2 },
-  hanxin:    { quanshi: 70, caixue: 60, moulue: 0, wSafe: 65, wW: 1.2 },
-  xiangyu:   { quanshi: 45, caixue: 55, moulue: 55, wSafe: 60, wW: 1.2 },
-  chensheng: { quanshi: 40, caixue: 45, moulue: 50, wSafe: 70, wW: 3.5, wuli: 42, biancai: 45 },
+  hanxin:    { quanshi: 61, caixue: 61, moulue: 0, wSafe: 65, wW: 1.2 },
+  xiangyu:   { quanshi: 45, caixue: 60, moulue: 53, caifu: 8, wSafe: 60, wW: 3.0 },
+  chensheng: { quanshi: 42, caixue: 46, moulue: 55, wSafe: 70, wW: 3.5, wuli: 46 },
 };
 const WG = WEILIAN_GATES[SCEN] || WEILIAN_GATES.lisi;
 
@@ -182,6 +182,7 @@ function weilianScore(o, g) {
   s += gateGain(attrOf(o, 'quanshi'), A.quanshi, WG.quanshi);
   s += gateGain(attrOf(o, 'caixue'), A.caixue, WG.caixue);
   if (WG.moulue) s += gateGain(attrOf(o, 'moulue'), A.moulue, WG.moulue);
+  if (WG.caifu) s += gateGain(attrOf(o, 'caifu'), A.caifu, WG.caifu);
   if (WG.wuli) s += gateGain(attrOf(o, 'wuli'), A.wuli, WG.wuli);
   if (WG.biancai) s += gateGain(attrOf(o, 'biancai'), A.biancai, WG.biancai);
   return s;
@@ -273,6 +274,7 @@ const EFF_SCORE = {
     s += gateGain((eff.attrs && eff.attrs.quanshi) || 0, A && A.quanshi, WG.quanshi);
     s += gateGain((eff.attrs && eff.attrs.caixue) || 0, A && A.caixue, WG.caixue);
     if (WG.moulue) s += gateGain((eff.attrs && eff.attrs.moulue) || 0, A && A.moulue, WG.moulue);
+    if (WG.caifu) s += gateGain((eff.attrs && eff.attrs.caifu) || 0, A && A.caifu, WG.caifu);
     if (WG.wuli) s += gateGain((eff.attrs && eff.attrs.wuli) || 0, A && A.wuli, WG.wuli);
     if (WG.biancai) s += gateGain((eff.attrs && eff.attrs.biancai) || 0, A && A.biancai, WG.biancai);
     return s;
@@ -334,11 +336,11 @@ function pickCard(stratName, g, rng) {
         for (let i = 1; i < offer.length; i++) if (offer[i].action && ['CS-ACT-3', 'CS-ACT-1', 'CS-ACT-32'].indexOf(offer[i].action.id) >= 0 && !offer[i].locked) return i;
       }
     } else if (SCEN === 'hanxin') {
-      // 韩信 E6 门槛=权势≥70（战役才学 55/60 顺路）：权势不足优先 演兵示法/收留降卒/整训齐军
-      if (g.attrs.quanshi < 70) {
+      // 韩信 E6 门槛=权势 T3(61)（战役才学 61 顺路）：权势不足优先 演兵示法/收留降卒/整训齐军
+      if (g.attrs.quanshi < 61) {
         for (let i = 1; i < offer.length; i++) if (offer[i].action && ['HX-ACT-23', 'HX-ACT-30', 'HX-ACT-41'].indexOf(offer[i].action.id) >= 0 && !offer[i].locked) return i;
       }
-      if (g.attrs.caixue < 60) {
+      if (g.attrs.caixue < 61) {
         for (let i = 1; i < offer.length; i++) if (offer[i].action && offer[i].action.id === 'HX-ACT-1' && !offer[i].locked) return i;
         for (let i = 1; i < offer.length; i++) if (offer[i].action && offer[i].action.id === 'HX-ACT-4' && !offer[i].locked) return i;
       }

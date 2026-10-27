@@ -287,7 +287,7 @@ async function withPage(fn, opts = {}) {
         return rows;
       };
 
-    const url = `http://127.0.0.1:${httpPort}/`;
+    const url = `http://127.0.0.1:${httpPort}/${opts.query || ''}`;
 
     /**
      * 控制台错误 + 未捕获异常。

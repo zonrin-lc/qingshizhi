@@ -19,14 +19,10 @@ const bakKey = (scenId: string): string => `qingshi.col.bak.v1.${scenId}`;
 export interface EndingRec {
   /** 结局名(变体取变体名) */
   n: string;
-  /** 印:循史/苟活/稳健/逆天/败局 */
+  /** 印:循史/苟活/稳健/逆天/败局/归隐/江湖/富家 */
   s: string;
   /** 达成次数 */
   c: number;
-  /** 最佳总分 */
-  b: number;
-  /** 最佳评级(十级制:甲上/甲/甲下/乙上/乙/乙下/丙上/丙/丙下/丁;旧档可能是 S/A/B/C/D) */
-  g: string;
 }
 
 export interface Collection {
@@ -61,8 +57,6 @@ function parseCollection(raw: string | null): Collection | null {
           n: r.n,
           s: typeof r.s === 'string' ? r.s : '',
           c: r.c,
-          b: typeof r.b === 'number' ? r.b : 0,
-          g: typeof r.g === 'string' ? normGrade(r.g) : '丁',
         };
       }
     }
@@ -72,7 +66,7 @@ function parseCollection(raw: string | null): Collection | null {
   }
 }
 
-/** 两份收藏取并集(2026-10-24 加):词条/成就并集,结局取次数多、最佳分高、评级高者。
+/** 两份收藏取并集(2026-10-24 加):词条/成就并集,结局取次数多者。
  *  双副本与云包合并都走这里 —— 任何一路数据都不许把另一路「减掉」。 */
 function mergeCollections(a: Collection, b: Collection): Collection {
   const out = empty();
@@ -87,8 +81,6 @@ function mergeCollections(a: Collection, b: Collection): Collection {
       n: r.c > prev.c ? r.n : prev.n,
       s: prev.s || r.s,
       c: Math.max(prev.c, r.c),
-      b: Math.max(prev.b, r.b),
-      g: (GRADE_RANK[r.g] ?? 0) > (GRADE_RANK[prev.g] ?? 0) ? r.g : prev.g,
     };
   }
   return out;
@@ -150,24 +142,13 @@ export function saveCollection(game: Game): void {
   write(scenId, next);
 }
 
-/* 评级高低序(v2.1.0 十级制,对齐 engine.js 结局评级);
- * S/A/B/C/D 是旧档残留值,留着只为历史 localStorage 记录比大小不塌成 0。 */
-const GRADE_RANK: Record<string, number> = {
-  甲上: 9, 甲: 8, 甲下: 7, 乙上: 6, 乙: 5, 乙下: 4, 丙上: 3, 丙: 2, 丙下: 1, 丁: 0,
-  S: 9, A: 6, B: 4, C: 2, D: 0,
-};
-
-/** 旧档字母评级 → 十级制(按 GRADE_RANK 档位等价迁移;展示层只认十级) */
-const LEGACY_GRADE: Record<string, string> = { S: '甲上', A: '乙上', B: '乙下', C: '丙', D: '丁' };
-const normGrade = (g: string): string => LEGACY_GRADE[g] ?? g;
-
 /** 剧本结局总数(本体 + 变体各算一种) */
 export function countEndings(endings: ScenarioData['ENDINGS']): number {
   return Object.values(endings).reduce((n, e) => n + 1 + Object.keys(e.variants ?? {}).length, 0);
 }
 
 /**
- * 结局落地时记一笔(次数 +1、刷新最佳分/评级),并连同本局 gloss/ach 一起写回。
+ * 结局落地时记一笔(次数 +1),并连同本局 gloss/ach 一起写回。
  * 返回展示用统计:这条结局的累计次数、该剧本已达成/总数。
  */
 export function recordEnding(game: Game): { rec: EndingRec; reached: number; total: number } | null {
@@ -181,8 +162,6 @@ export function recordEnding(game: Game): { rec: EndingRec; reached: number; tot
     n: e.name,
     s: e.seal,
     c: (prev?.c ?? 0) + 1,
-    b: Math.max(prev?.b ?? 0, e.total),
-    g: (GRADE_RANK[e.grade] ?? 0) >= (GRADE_RANK[prev?.g ?? '丁'] ?? 0) ? e.grade : normGrade(prev?.g ?? e.grade),
   };
   col.endings[k] = rec;
   // 词条/成就同样并集写回(2026-10-24):结局落地这一笔不能顺带把历史成就缩水
@@ -227,23 +206,17 @@ export function endingRecords(scenId: string): Record<string, EndingRec> {
   return loadCollection(scenId)?.endings ?? {};
 }
 
-/* ---------- 剧本开放条件(2026-10-20 拍板) ----------
- * 李斯无限制;其余剧本需「上一剧本达成乙级评分 + 解锁 3 个不同结局」。
- * 数据源就是上面的跨局收藏:结局键去重个数 + 最佳评级是否 ≥ 乙。 */
+/* ---------- 剧本开放条件(2026-10-20 拍板;2026-10-26 改为只看结局数) ----------
+ * 李斯无限制;其余剧本需「上一剧本解锁 3 个不同结局」。
+ * 数据源就是上面的跨局收藏:结局键去重个数。 */
 
-/** 乙级及以上的评级档位线(GRADE_RANK:乙=5,甲下=7…都算达标) */
-const GRADE_LINE_YI = 5;
 /** 开放下一剧本所需的不同结局数 */
 export const UNLOCK_ENDINGS_NEEDED = 3;
 
-/** 单剧本的开卷进度:不同结局数 / 最佳评级是否达乙 */
-export function unlockProgress(scenKey: string): { endings: number; gradeOk: boolean } {
+/** 单剧本的开卷进度:已解锁的不同结局数 */
+export function unlockProgress(scenKey: string): { endings: number } {
   const col = loadCollection(scenKey);
-  const endings = col ? Object.keys(col.endings).length : 0;
-  const gradeOk = col
-    ? Object.values(col.endings).some((r) => (GRADE_RANK[r.g] ?? 0) >= GRADE_LINE_YI)
-    : false;
-  return { endings, gradeOk };
+  return { endings: col ? Object.keys(col.endings).length : 0 };
 }
 
 /** 剧本是否开放:首剧本(lisi)无限制,其余按上一剧本进度判定 */
@@ -251,7 +224,7 @@ export function isScenarioUnlocked(scenKey: string): boolean {
   const idx = SCENARIOS.findIndex((s) => s.key === scenKey);
   if (idx <= 0) return true;
   const p = unlockProgress(SCENARIOS[idx - 1]!.key);
-  return p.gradeOk && p.endings >= UNLOCK_ENDINGS_NEEDED;
+  return p.endings >= UNLOCK_ENDINGS_NEEDED;
 }
 
 /** 未开放的原因文案(toast 用);已开放返回 null */
@@ -260,6 +233,6 @@ export function lockReason(scenKey: string): string | null {
   const idx = SCENARIOS.findIndex((s) => s.key === scenKey);
   const prev = SCENARIOS[idx - 1]!;
   const p = unlockProgress(prev.key);
-  return `「${prev.name}」尚未开卷：需达成乙级评分并解锁 ${UNLOCK_ENDINGS_NEEDED} 个不同结局`
-    + `（当前结局 ${p.endings}/${UNLOCK_ENDINGS_NEEDED} · 最佳评级${p.gradeOk ? '已' : '未'}达乙）`;
+  return `「${prev.name}」尚未开卷：需解锁 ${UNLOCK_ENDINGS_NEEDED} 个不同结局`
+    + `（当前结局 ${p.endings}/${UNLOCK_ENDINGS_NEEDED}）`;
 }

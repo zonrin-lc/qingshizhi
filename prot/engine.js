@@ -47,6 +47,25 @@
    * （不足可冒险掷骰，失败烧毁选项）。见 checkRisk 注释与 setCaifuSoftEvent。 */
   var CAIFU_SOFT_EVENT = false;
 
+  /* ---------- 全局结局（v3.0 · 十维改造） ----------
+   * 文武双全（E14）是全剧本通用隐藏结局：定义与规则内置于引擎，12 本自动继承，
+   * 单本 json 不重复定义。门槛用档位引用（wuliT/caixueT/moulueT = 三 T3），
+   * 由引擎按各本 INIT + 卡池现算，故不写绝对数。
+   * 本本 ENDINGS 优先；本本未定义时回落到这里（见 finishEnding / buildEnding）。 */
+  var GLOBAL_ENDINGS = {
+    E14: {
+      name: '文武双全', seal: '逆天', cuncun: 95, nitian: true,
+      ach: ['wenwu'],
+      brief: '笔与剑同握，出将入相，史所罕见',
+      zhuan: '太史公曰：世之才者，或长于文，或长于武，罕有兼之。此君少受书，长能骑射；入则操笔定令，出则援剑临阵。当其执简而议，锋锐不下辩士；及其披甲而行，沉毅不后宿将。天下之事，有非一文所能喻、亦非一武所能定者，此君皆任之。史笔至此，唯记一事：一个人同时握住了笔与剑。',
+      variants: {}
+    }
+  };
+  var GLOBAL_ENDING_RULES = [
+    // 三 T3 且须已改写历史（dev≥46）：史实线即便三维满档也仍落史实结局
+    { req: { wuliT: 3, caixueT: 3, moulueT: 3 }, devMin: 46, ending: 'E14', pri: 0 }
+  ];
+
   function Game(data, diffKey, rng, streams) {
     this.d = data;
     this.diffKey = diffKey;
@@ -137,10 +156,39 @@
     this._burned = {};           // 险招失败烧毁的选项（章:eventId:idx → true，本章本事件内不可再试，GDD 附录 J）
     this._settledOpts = {};      // 已结算选项记账（章:eventId:idx → true，同一时间线内该选项不可复选，v2.2.4）
     this.xushi = false;          // 蓄势状态（v1.6）：下一次事件抉择险招 +10，抉择后清空
+    /* 激励视频广告计数（2026-10-25，GDD 商业化附录）：引擎只管计数与受理口径，
+     * 播广告是 UI 层的事（引擎不引用 DOM/window/tap）。
+     * revive 每局限 1 次；bt（追加回溯）/caifu（应急之财）按章计；reroll（险招重掷）
+     * 按事件计（键 章:eventId）；boost（结算加成）每局限 1 次。
+     * 关键：backtrack 的章首快照恢复**不重置**这些计数（防回溯刷次数），
+     * 跨会话存档随 exportSave/importSave 存取（防读档刷次数）。 */
+    this._ads = { revive: 0, bt: {}, reroll: {}, caifu: {}, boost: 0 };
+    /* 死亡拦截待定（续命）：checkDeath 判死时若 UI 钩子受理，致死路由挂在这里，
+     * 由 UI 决定 reviveByAd（看完广告回章首）还是 confirmDeath（确认死亡）。
+     * 纯会话内状态，不入档——makeLiveState 会把它折进 live.next（防关页逃死）。 */
+    this._pendingDeath = null;
+    /* UI 层注册的死亡拦截钩子：() => boolean，受理返回 true（如广告入口开放时）。
+     * 引擎中立接缝：引擎只在判死瞬间调它，自身不知道广告为何物。 */
+    this.onDeathIntercept = null;
+    /* 最近一次险招失败的撤销备案（险招重掷用）：撤销烧毁与失败结算所需的全部前置状态。
+     * 会话内状态，不入档（读档后该事件的失败已成定局，不再给重掷入口）。 */
+    this._lastRiskFail = null;
     // 属性上限表（v1.8）：ATTRS[].max 声明（如财富 10000），未声明按 100
     var selfA = this; this._amax = {};
     (this.d.ATTRS || []).forEach(function (a) { selfA._amax[a.k] = a.max || 100; });
     this._actions = this._indexActions();   // 行动 id 索引（v2.0.7：省掉热路径上的全表扫描）
+    /* 卡池（v3.0 · 十维改造）：档位 Tn = 初始 + 卡池 × {.25,.5,.75,.9}。
+     * 卡池口径只统计常规行动卡的正向增益（抉择卡收益属偶发单次，不进池基线）；
+     * 某维无卡池时回落到「上限 − 初始」，保证老剧本（无十维口径）也能解析档位。 */
+    var selfT = this; this._pool = {};
+    (this.d.ACTIONS || []).forEach(function (a) {
+      if (a.choice || !a.eff || !a.eff.attrs) return;
+      Object.keys(a.eff.attrs).forEach(function (k) {
+        var v = a.eff.attrs[k];
+        if (v > 0) selfT._pool[k] = (selfT._pool[k] || 0) + v;
+      });
+    });
+    this.routes = [];   // 当前命中的路线（章末重算，见 _matchRoutes）
     // 年龄（v1.8，剧本 AGE 配置）：隐形背景值，章首按历史纪年定龄，体魄随年龄段衰减
     this.age = (this.d.AGE && this.d.AGE.init != null) ? this.d.AGE.init : null;
     // 疾病（v1.8，剧本 ILLNESS 配置开启）：null | { type:'minor'|'major', left?:n }
@@ -164,6 +212,53 @@
   /* 属性上限（per-attr max，v1.8；财富万位标尺用）与属性钳制 */
   Game.prototype.attrMax = function (k) { return (this._amax && this._amax[k]) || 100; };
   Game.prototype._clampA = function (k, v) { return Math.max(0, Math.min(this.attrMax(k), Math.round(v))); };
+
+  /* 档位（v3.0 · 十维改造）：Tn = 初始 + 卡池 × {.25, .5, .75, .9}（n=1..4）。
+   * 门槛与路线一律引用档位而非绝对数，换本不失效（见 ROUTES / ENDING_RULES 的 wuliT 等）。 */
+  var TIER_RATIO = [0, 0.25, 0.5, 0.75, 0.9];
+  Game.prototype.tierValue = function (k, n) {
+    var init = (this.d.INIT && this.d.INIT[k] != null) ? this.d.INIT[k] : 0;
+    var pool = this._pool[k];
+    if (pool == null) pool = Math.max(0, this.attrMax(k) - init);
+    return Math.round(init + pool * (TIER_RATIO[n] || 0));
+  };
+
+  /* 路线判定（v3.0）：ROUTES 缺省时跳过（老剧本行为不变）。
+   * need = 各项 ≥ Tn；avoid = 各项 < Tn；caifuPct = 财富 ≥ 上限的百分比。
+   * 返回全部命中项（多条可同时成立），由 ENDING_RULES 的 pri 决定最终去向。 */
+  Game.prototype._matchRoutes = function () {
+    var list = this.d.ROUTES || [], hits = [], self = this;
+    list.forEach(function (r) {
+      var ok = true;
+      if (r.need) Object.keys(r.need).forEach(function (k) {
+        if (ok && self.attrs[k] < self.tierValue(k, r.need[k])) ok = false;
+      });
+      if (ok && r.avoid) Object.keys(r.avoid).forEach(function (k) {
+        if (ok && self.attrs[k] >= self.tierValue(k, r.avoid[k])) ok = false;
+      });
+      if (ok && r.caifuPct != null && (self.attrs.caifu || 0) < Math.round(self.attrMax('caifu') * r.caifuPct / 100)) ok = false;
+      if (ok) hits.push(r.name);
+    });
+    return hits;
+  };
+
+  /* 结局规则匹配（v3.0）：本本 ENDING_RULES 与引擎内置 GLOBAL_ENDING_RULES 合并，
+   * 按 pri 升序取首条命中；pri ≥ 9 的 dev 兜底不在此处生效（回落到事件节点的原分支）。 */
+  Game.prototype._matchEndingRule = function () {
+    this.routes = this._matchRoutes();
+    var rules = (this.d.ENDING_RULES || []).concat(GLOBAL_ENDING_RULES), self = this;
+    var sorted = rules.slice().sort(function (a, b) { return (a.pri || 0) - (b.pri || 0); });
+    for (var i = 0; i < sorted.length; i++) {
+      var r = sorted[i];
+      if ((r.pri || 0) >= 9) continue;
+      if (r.route && this.routes.indexOf(r.route) < 0) continue;
+      if (r.req && !this.check(r.req).ok) continue;
+      if (r.devMin != null && this.dev < r.devMin) continue;
+      if (r.devMax != null && this.dev > r.devMax) continue;
+      return { type: 'ending', ending: r.ending, variant: r.variant || null };
+    }
+    return null;
+  };
 
   /* 置值（不经增量）：钳制到 per-attr 上限，并同步 peak。
    * peak 此前只在 applyEff 内更新，任何走 setAttrs/capAttrs/onEventEnter 的置值路径
@@ -223,6 +318,14 @@
       else if (k === 'minChapter') { if (self.chapterIdx < v) { ok = false; reason = '当前处境不适用'; } }
       else if (k === 'devMin') { if (self.dev < v) { ok = false; reason = '需偏离≥' + v + '（改流之势）'; } }
       else if (k === 'devMax') { if (self.dev > v) { ok = false; reason = '需偏离≤' + v; } }
+      else if (k === 'weijiMin') { if (self.attrs.weiji < v) { ok = false; reason = '危机须≥' + v; } }
+      else if (k === 'caifuMin') { if ((self.attrs.caifu || 0) < v) { ok = false; reason = '财富须≥' + v; } }
+      /* 档位门槛（v3.0）：<键>T:n = 该维 ≥ Tn（n=1..4），用于结局规则与全局结局，
+       * 避免把某一本的绝对数写死到规则里（见 tierValue）。 */
+      else if (/T$/.test(k) && names[k.slice(0, -1)]) {
+        var tb = k.slice(0, -1), tv = self.tierValue(tb, v);
+        if (self.attrs[tb] < tv) { ok = false; reason = names[tb] + '须≥T' + v + '(' + tv + ')'; }
+      }
       else if (names[k]) { if (self.attrs[k] < v) { ok = false; reason = names[k] + '须≥' + v; } }
       // v2.0.6：未知 req 键不再静默通过。此前无 else 分支——req:{caxue:50}（typo）
       // 会返回 {ok:true}，把一个门槛 typo 变成永久解锁；checkRisk 更把同一未知键
@@ -1013,6 +1116,8 @@
     var entry = opts[i];
     if (!ev || !entry || entry.locked) return null;
     var o = entry.opt;
+    // 任何新抉择落定后,上一次险招失败的撤销备案即作废(重掷入口只在失败落定后、事件收束前有效)
+    this._lastRiskFail = null;
     // 蓄势结算（v1.6）：本次事件抉择生效，随后清空（无险招则落空）
     var xushiBonus = this.xushi ? 10 : 0;
     this.xushi = false;
@@ -1029,6 +1134,24 @@
     if (entry.risky) {
       risk = this._rollRisk(Math.min(70, entry.risky.rate + xushiBonus), entry.risky.unmet);
       if (!risk.success) {
+        /* 重掷备案（2026-10-25 激励视频「险招重掷」）：烧毁与失败结算之前的全量前置状态,
+         * 供 rerollByAd 撤销——回到本事件选项重选,视同这次失败未曾发生。
+         * 只记最近一次;生效条件见 canRerollAd(相位/eventId 双重核对)。 */
+        this._lastRiskFail = {
+          evId: this.eventId,
+          burnKey: this._burnKey(i),
+          settledKey: this._settledKey(dataIdx >= 0 ? dataIdx : i),
+          attrs: Object.assign({}, this.attrs),
+          dev: this.dev,
+          flags: Object.assign({}, this.flags),
+          peak: Object.assign({}, this.peak),
+          zg: this.zg,
+          histScore: this.histScore,
+          merits: this.merits.slice(),
+          ach: this.ach.slice(),
+          xushi: xushiBonus > 0,
+          weijiClamp: this._weijiClamp
+        };
         this._burned[this._burnKey(i)] = true;
         var fchg = this.applyEff(o.effFail || { attrs: { weiji: 5 } });
         var fEnd = this.checkDeath(fchg);
@@ -1066,7 +1189,7 @@
     var achNew = (this._newAch || []).map(function (a) { return self.d.ACHIEVEMENTS[a]; }).filter(Boolean).join('、') || null;
     // 死亡判定（GDD 4.1：危机≥100 致死；非致命难度钳到 95。赵高威胁度≥70 为族诛，否则刺杀）
     var forcedEnding = this.checkDeath(changes);
-    this._next = forcedEnding || this.resolveTo(o.to);
+    this._next = forcedEnding || this.resolveTo(o.to, o);
     this.phase = 'settle';
     return {
       text: o.res || '',
@@ -1082,18 +1205,20 @@
 
   /* ---------- 公共死亡判定：致死返回结局路由（proceed 可直接收束），否则返回 null ----------
    * changes（可选）：本次结算的条目数组。传入时，封顶回落会单列成一条结算条目，
-   * 使「结算条目之和 = 该属性真实净变化 = 章末差值」三者自洽（v2.2.4）。 */
+   * 使「结算条目之和 = 该属性真实净变化 = 章末差值」三者自洽（v2.2.4）。
+   * 死亡拦截（2026-10-25 激励视频续命）：致死路由先经 _deathRoute 过 UI 钩子——
+   * 受理则挂起（_pendingDeath）返回 null，由 UI 决定续命或确认死亡。 */
   Game.prototype.checkDeath = function (changes) {
     // 病亡（v1.8，剧本 ILLNESS）：体魄归零即死（ILLNESS.death 指定结局/变体）；非致命难度钳到 1（不致死，GDD 4.4 口径）
     if (this.d.ILLNESS && this.attrs.tupo <= 0) {
       if (this.diff.lethal) {
         var dd = this.d.ILLNESS.death || { ending: 'E8' };
-        return { type: 'ending', ending: dd.ending, variant: dd.variant || null };
+        return this._deathRoute({ type: 'ending', ending: dd.ending, variant: dd.variant || null }, 'ill');
       }
       this.attrs.tupo = 1;
     }
     if (this.attrs.weiji < 100) return null;
-    if (this.diff.lethal) return { type: 'ending', ending: 'E8', variant: this.zg >= 70 ? 'zuzhu' : 'cike' };
+    if (this.diff.lethal) return this._deathRoute({ type: 'ending', ending: 'E8', variant: this.zg >= 70 ? 'zuzhu' : 'cike' }, 'weiji');
     /* 非致命难度：危机钳到 95（GDD 4.4）。此处记录本次钳制，供结算页如实告知
      * ——此前钳制发生在 changes 已算完之后，章末 attrDelta 按快照算出的差值
      * 不含这次回落，玩家看到一个自己没被告知过的危机下降。
@@ -1109,6 +1234,30 @@
         delta: -back, note: '危机封顶回落（非致命难度上限 95）' });
     }
     return null;
+  };
+
+  /* 死亡拦截（2026-10-25 激励视频续命）：致死路由的统一出口。
+   * UI 钩子受理（见 _canInterceptDeath）时把路由挂进 _pendingDeath 并返回 null——
+   * 调用方于是按「未致死」继续（相位/结算照常），待 UI 处置：
+   * reviveByAd（看完广告：回章首快照）或 confirmDeath（确认死亡：路由放回 _next）。
+   * 已有待定死亡时不再覆盖（同一口气连判两次致死，以第一次为准）。 */
+  Game.prototype._deathRoute = function (route, kind) {
+    if (this._pendingDeath) return null;
+    if (this._canInterceptDeath()) {
+      this._pendingDeath = { kind: kind, route: route };
+      return null;
+    }
+    return route;
+  };
+
+  /* 拦截受理口径：无章首快照无从续命（回不到章首）；续命每局限一次；
+   * 钩子由 UI 层注册（广告入口关闭时钩子返回 false，引擎按原样判死，
+   * 行为与未接入广告时逐位一致）。 */
+  Game.prototype._canInterceptDeath = function () {
+    if (!this.snapshot) return false;
+    if ((this._ads.revive || 0) >= 1) return false;
+    if (typeof this.onDeathIntercept !== 'function') return false;
+    return !!this.onDeathIntercept();
   };
 
   /* 险招失败收束（2026-10-21 H5 拍板：失败即事件终结，不再留在本事件改选）。
@@ -1218,7 +1367,9 @@
     return true;
   };
 
-  Game.prototype.resolveTo = function (to) {
+  /* opt 为可选的选项对象：带 decide:true 的结局节点表示「由引擎按 ENDING_RULES 裁定」，
+   * 规则全部不命中时回落到节点自己的分支（数据里的 dev 分档仍是最后兜底）。 */
+  Game.prototype.resolveTo = function (to, opt) {
     if (to == null) return { type: 'none' };
     if (typeof to === 'string') {
       if (to === 'NEXT') return { type: 'chapterEnd' };
@@ -1227,12 +1378,18 @@
     }
     if (Array.isArray(to)) {
       for (var i = 0; i < to.length; i++) {
-        if (!to[i].if || this.check(to[i].if).ok) return this.resolveTo(to[i].to);
+        if (!to[i].if || this.check(to[i].if).ok) return this.resolveTo(to[i].to, opt);
       }
       // GDD 9.1 判定树 #9：条件数组全部未命中（罕见异常态）→ E8【狱中死】兜底
       return { type: 'ending', ending: 'E8' };
     }
-    if (to.ending) return { type: 'ending', ending: to.ending, variant: to.variant || null };
+    if (to.ending) {
+      if (opt && (opt.decide || to.decide)) {
+        var pick = this._matchEndingRule();
+        if (pick) return pick;
+      }
+      return { type: 'ending', ending: to.ending, variant: to.variant || null };
+    }
     return { type: 'none' };
   };
 
@@ -1287,6 +1444,7 @@
   Game.prototype.chapterEnd = function () {
     var ch = this.chapter();
     var self = this;
+    this.routes = this._matchRoutes();   // 章末重算路线（v3.0：路线是「当前形态」，允许中途切换）
     if (ch.endEvents && !this._endEventsChecked) {
       this._endEventsChecked = true;
       this.pendingEndEvents = ch.endEvents.filter(function (e) { return self.check(e.if).ok; });
@@ -1353,7 +1511,7 @@
     // 章末事件结算同样过死亡判定（GDD 4.1）；致死则强制收束，UI 据 forcedEnding 路由
     var forcedEnding = this.checkDeath(changes);
     var r = { text: o.res, changes: changes, devDelta: (o.eff && o.eff.dev) || 0, forcedEnding: !!forcedEnding };
-    this._next = forcedEnding || (o.to ? this.resolveTo(o.to) : null);
+    this._next = forcedEnding || (o.to ? this.resolveTo(o.to, o) : null);
     this.phase = 'settle';
     return r;
   };
@@ -1429,6 +1587,18 @@
 
   Game.prototype.backtrack = function () {
     if (!this.canBacktrack()) return false;
+    this._restoreFromSnapshot();
+    this.backtracksThisChapter++;
+    this.coef = Math.round(this.coef * 0.98 * 100) / 100;
+    return true;
+  };
+
+  /* 回到章首快照的恢复本体（2026-10-25 自 backtrack 抽出，两者共用）：
+   * 只负责「把对局摆回章首那一刻」。受理判定（canBacktrack）、回溯计数与
+   * coef 0.98 衰减是「回溯」这个动作的代价，留在 backtrack / backtrackByAd 里；
+   * 续命（reviveByAd）走死亡拦截，另有自己的账（不计次数、不衰减）。
+   * 注意：广告点位计数 this._ads **不在**这里重置（防回溯刷次数，GDD 商业化附录）。 */
+  Game.prototype._restoreFromSnapshot = function () {
     var s = this.snapshot;
     var keepDev = Math.max(s.dev, this.dev); // 偏离度不重置
     var keepAch = this.ach.slice();          // 已解锁成就/图鉴不重置（GDD 6.4）
@@ -1466,8 +1636,6 @@
     this.introNotes = (s.introNotes || []).slice();          // 章首注记随快照恢复（v2.0.5）
     this.coef = (typeof s.coef === 'number' && isFinite(s.coef)) ? s.coef : this.coef;   // v2.0.5
     this.offer = null;
-    this.backtracksThisChapter++;
-    this.coef = Math.round(this.coef * 0.98 * 100) / 100;
     this.pendingEndEvents = [];
     this.currentEndEvent = null;
     this.correction = null;
@@ -1486,8 +1654,123 @@
     // 不清的话，章末结算会再报一次玩家从未经历的危机下降
     // （同 randomCount / _skipRandom 的道理，都是章内状态须归位）。
     this._weijiClamp = 0;
+    this._lastRiskFail = null;   // 换了一条时间线,上一条的险招败局不再可重掷
     this.phase = 'intro';
     return true;
+  };
+
+  /* ---------- 激励视频点位（2026-10-25,引擎只出受理口径与计数,播广告归 UI） ---------- */
+
+  /* 追加回溯：配额（diff.backtrack>0 按章计）用尽后,本章还可用广告再换一次回溯,
+   * 每章限 1 次。硬核（backtrack=0）与剧情（backtrack=-1,本就不限次）不出此入口。 */
+  Game.prototype.canBacktrackAd = function () {
+    if (this.phase === 'home') return false;
+    if (this.phase === 'ending') return false;
+    if (!(this.diff.backtrack > 0)) return false;
+    if (this.backtracksThisChapter < this.diff.backtrack) return false;  // 配额未尽,走普通回溯
+    if ((this._ads.bt[this.chapterIdx] || 0) >= 1) return false;         // 本章广告追加已用过
+    return !!this.snapshot;
+  };
+
+  /* 广告追加回溯落定：恢复本体与普通回溯同,次数/coef 衰减照算（这就是一次回溯,
+   * 只是额度来自广告）,另记本章广告追加已用。 */
+  Game.prototype.backtrackByAd = function () {
+    if (!this.canBacktrackAd()) return false;
+    this._ads.bt[this.chapterIdx] = (this._ads.bt[this.chapterIdx] || 0) + 1;
+    this._restoreFromSnapshot();
+    this.backtracksThisChapter++;
+    this.coef = Math.round(this.coef * 0.98 * 100) / 100;
+    return true;
+  };
+
+  /* 续命落定（广告看完）：复用章首快照恢复,但不占回溯配额、不衰减 coef——
+   * 走的是「死亡拦截」不是回溯按钮（ending 相位禁回溯的规则也不涉及,拦截发生在判死瞬间）。
+   * 恢复后把危机压到 85（章首若本就更高,压下来免得落地即再死）;
+   * 病亡的额外把体魄抬到 20（病亡不涉危机,单压危机救不回来）。 */
+  Game.prototype.reviveByAd = function () {
+    var pd = this._pendingDeath;
+    if (!pd || !this.snapshot) return false;
+    this._pendingDeath = null;
+    this._ads.revive = (this._ads.revive || 0) + 1;
+    this._restoreFromSnapshot();
+    if (this.attrs.weiji > 85) this.attrs.weiji = 85;
+    if (pd.kind === 'ill' && this.attrs.tupo < 20) this.attrs.tupo = this._clampA('tupo', 20);
+    return true;
+  };
+
+  /* 确认死亡（拒绝续命 / 广告没播成后玩家放弃）：把待定的致死路由放回原流程,
+   * 返回 proceed() 的路由结果（UI 照常 route 到结局页）。 */
+  Game.prototype.confirmDeath = function () {
+    var pd = this._pendingDeath;
+    if (!pd) return null;
+    this._pendingDeath = null;
+    this._next = pd.route;
+    this.phase = 'settle';
+    return this.proceed();
+  };
+
+  /* 待定死亡的只读出口（UI 路由漏斗据此拦相位推进）:
+   * 内部状态是 _pendingDeath,对外只读,UI 不许直写。 */
+  Object.defineProperty(Game.prototype, 'pendingDeath', {
+    get: function () { return this._pendingDeath; },
+  });
+
+  /* 险招重掷受理口径：最近一次险招失败仍悬着（相位/eventId 双重核对防串局）,
+   * 且本事件本章还没用过广告重掷（每事件限 1 次）。 */
+  Game.prototype.canRerollAd = function () {
+    var f = this._lastRiskFail;
+    if (!f || this.phase !== 'event' || f.evId !== this.eventId) return false;
+    return !this._ads.reroll[this.chapterIdx + ':' + f.evId];
+  };
+
+  /* 重掷落定：撤销烧毁与失败结算（含失败效果带来的属性/偏离/flag/成就等一切变动),
+   * 回到本事件选项重选。蓄势一并还回（那次抉择视同未曾发生,+10 可在重掷时再生效）。 */
+  Game.prototype.rerollByAd = function () {
+    if (!this.canRerollAd()) return false;
+    var f = this._lastRiskFail;
+    this._lastRiskFail = null;
+    delete this._burned[f.burnKey];
+    delete this._settledOpts[f.settledKey];
+    this.attrs = f.attrs;
+    this.dev = f.dev;
+    this.flags = f.flags;
+    this.peak = f.peak;
+    this.zg = f.zg;
+    this.histScore = f.histScore;
+    this.merits = f.merits;
+    this.ach = f.ach;
+    this.xushi = f.xushi;
+    this._weijiClamp = f.weijiClamp;
+    this._ads.reroll[this.chapterIdx + ':' + f.evId] = 1;
+    return true;
+  };
+
+  /* 应急之财受理口径：财富见底（_caifuBroke,扣财选项正被锁）且本章还没领过（每章 1 次）。 */
+  Game.prototype.caifuAdAvailable = function () {
+    if (!this._caifuBroke()) return false;
+    return (this._ads.caifu[this.chapterIdx] || 0) < 1;
+  };
+
+  /* 应急之财落定：财富 +10,走 _clampA 口径（per-attr 上限自动钳,财富万位标尺的剧本也一样）。
+   * 若因此被抬到 ≥90 触发「宗室觊觎」类效果,属预期,不特殊处理。 */
+  Game.prototype.caifuByAd = function () {
+    if (!this.caifuAdAvailable()) return false;
+    this._ads.caifu[this.chapterIdx] = (this._ads.caifu[this.chapterIdx] || 0) + 1;
+    this.attrs.caifu = this._clampA('caifu', this.attrs.caifu + 10);
+    return true;
+  };
+
+  /* 结算加成受理口径：结局页（ending 相位）且本局还没加成过（每局限 1 次）。 */
+  Game.prototype.boostAdAvailable = function () {
+    return this.phase === 'ending' && (this._ads.boost || 0) < 1;
+  };
+
+  /* 结算加成落定：返回展示用的加成后总分（×1.2)。只动展示层——
+   * 引擎的 ending.total 与图鉴 recordEnding 始终用原始分,最佳总分/评级/解锁判定不受影响。 */
+  Game.prototype.boostByAd = function () {
+    if (!this.boostAdAvailable()) return null;
+    this._ads.boost = (this._ads.boost || 0) + 1;
+    return Math.round((this.ending ? this.ending.total : 0) * 1.2);
   };
 
   /* ---------- 跨会话存档（GDD 6.4；引擎只出纯数据方法，存取/localStorage 归 UI 管） ----------
@@ -1509,8 +1792,10 @@
     // currentRandom 是整只事件对象：序列化只存其 id，恢复时按 id 从事件池重建（见 importSave）
     s.currentRandomId = this.snapshot.currentRandom ? this.snapshot.currentRandom.id : null;
     delete s.currentRandom;
-    return { v: 2, diffKey: this.diffKey, scenKey: this.d.SCENARIO.id, chapterIdx: this.chapterIdx, snapshot: s,
+    return { v: 2, schemaVersion: 2, diffKey: this.diffKey, scenKey: this.d.SCENARIO.id, chapterIdx: this.chapterIdx, snapshot: s,
              live: this.makeLiveState(),
+             // 广告点位计数随档存取（2026-10-25）：不存的话读档即重置,读档刷次数防不住
+             ads: JSON.parse(JSON.stringify(this._ads)),
              backtracksThisChapter: this.backtracksThisChapter };  // 回溯次数随档保存，防跨会话刷新（GDD 6.4 补注）
   };
 
@@ -1536,7 +1821,11 @@
     s.xushi = !!this.xushi;
     s.burned = Object.assign({}, this._burned || {});
     // settle 相位待推进的路由 / 章末流程 / 修正浮层（皆为纯数据对象）
-    s.next = this._next ? JSON.parse(JSON.stringify(this._next)) : null;
+    // 死亡拦截待定（2026-10-25）时把致死路由直接落进 next：关页/刷新逃不掉死,
+    // 读档回到 settle 后 proceed 即收束结局（续命机会不跨会话保留,宁严勿宽）。
+    s.next = this._pendingDeath
+      ? JSON.parse(JSON.stringify(this._pendingDeath.route))
+      : (this._next ? JSON.parse(JSON.stringify(this._next)) : null);
     s.pendingEndEvents = JSON.parse(JSON.stringify(this.pendingEndEvents || []));
     s.currentEndEvent = this.currentEndEvent ? JSON.parse(JSON.stringify(this.currentEndEvent)) : null;
     s.correction = this.correction ? JSON.parse(JSON.stringify(this.correction)) : null;
@@ -1611,6 +1900,27 @@
     return true;
   };
 
+  /* 存档里的广告计数（2026-10-25）形状校验与归一化：非关键字段,
+   * 形状不对/缺字段时按「全新计数」处理而不是拒收整份档——玩家手改 localStorage
+   * 顶多洗掉自己的广告计数,不该赔上整局进度。 */
+  Game.prototype._readAds = function (a) {
+    var out = { revive: 0, bt: {}, reroll: {}, caifu: {}, boost: 0 };
+    if (!a || typeof a !== 'object' || Array.isArray(a)) return out;
+    var cnt = function (v) { return (typeof v === 'number' && isFinite(v) && v >= 0) ? Math.floor(v) : 0; };
+    out.revive = cnt(a.revive);
+    out.boost = cnt(a.boost);
+    var maps = { bt: 1, reroll: 1, caifu: 1 };
+    for (var m in maps) {
+      var src = a[m];
+      if (!src || typeof src !== 'object' || Array.isArray(src)) continue;
+      for (var k in src) {
+        var v = cnt(src[k]);
+        if (v > 0) out[m][k] = v;
+      }
+    }
+    return out;
+  };
+
   /* eventId/pendingEventId 均不可解析时的章起始回退（v1/v2 导入共用）：
    * 与 enterChapter 同一 startAlt 判定，实在无可用事件才视为坏档。 */
   Game.prototype._chapterStartFallback = function () {
@@ -1620,6 +1930,20 @@
     }
     if (start && this._eventResolvable(start)) return start;
     return (ch.events[0] && ch.events[0].id) || null;
+  };
+
+  /* 存档结构迁移（v3.0 · schemaVersion 1→2）：辩才并入韬略。
+   * 旧档（无 schemaVersion）取 moulue = max(moulue, round((moulue + biancai) / 2)) 抬一次，
+   * 避免老档读入十维后韬略骤降；biancai 保留原值但不再参与任何计算。
+   * 新档写 schemaVersion 2，不再迁移（幂等）。 */
+  Game.prototype._migrateAttrs = function (obj, attrs) {
+    if (!obj) return;
+    var ver = obj.schemaVersion;
+    if (ver != null && ver >= 2) return;   // 已是新档，迁移只做一次
+    var ml = attrs.moulue, bc = attrs.biancai;
+    if (typeof ml === 'number' && typeof bc === 'number') {
+      attrs.moulue = Math.max(ml, Math.round((ml + bc) / 2));
+    }
   };
 
   // 恢复到存档所示状态；校验失败返回 false
@@ -1641,8 +1965,10 @@
     var bt = obj.backtracksThisChapter;
     if (bt == null) bt = 0;
     if (typeof bt !== 'number' || !isFinite(bt) || Math.floor(bt) !== bt || bt < 0) return false;
-    if (this.diff.backtrack > 0 && bt > this.diff.backtrack) return false;
+    // 上限放宽一章一格（2026-10-25）：广告追加回溯每章至多 +1,计数可超配额 1
+    if (this.diff.backtrack > 0 && bt > this.diff.backtrack + 1) return false;
     var attrs2 = Object.assign({}, s.attrs);        // 不就地改快照对象（exportSave 产物可能被复用）
+    this._migrateAttrs(obj, attrs2);
     for (var ak3 in this.d.ATTR_NAMES) {                        // 缺失维度按 INIT 补齐（否则 _clampA 遇 undefined 得 NaN）
       if (attrs2[ak3] == null) attrs2[ak3] = this._clampA(ak3, this.d.INIT[ak3] != null ? this.d.INIT[ak3] : 0);
     }
@@ -1703,6 +2029,10 @@
     // 章内状态按章首语义重置，并重建本章际遇牌堆（enterChapter / backtrack 同一过滤口径）
     // 回溯次数从存档恢复（缺失按 0，兼容旧档）——普通难度"每章 1 次"不可经重新载入刷新
     this.backtracksThisChapter = bt;
+    // 广告点位计数随档恢复（2026-10-25,防读档刷次数;旧档无此字段按全新计）
+    this._ads = this._readAds(obj.ads);
+    this._pendingDeath = null;
+    this._lastRiskFail = null;
     this.randomCount = 0;
     this.chapterDeck = this._buildChapterDeck(this.chapterIdx);
     this.chapterDev = [];
@@ -1733,7 +2063,8 @@
     var bt = obj.backtracksThisChapter;
     if (bt == null) bt = 0;
     if (typeof bt !== 'number' || !isFinite(bt) || Math.floor(bt) !== bt || bt < 0) return false;
-    if (this.diff.backtrack > 0 && bt > this.diff.backtrack) return false;
+    // 上限放宽一章一格（2026-10-25）：广告追加回溯每章至多 +1,计数可超配额 1
+    if (this.diff.backtrack > 0 && bt > this.diff.backtrack + 1) return false;
     // 相位白名单：home/ending 无可恢复的对局视图，未知相位按坏档拒收
     var PHASES = { intro: 1, round: 1, event: 1, choice: 1, settle: 1, summary: 1, correction: 1, endEvent: 1 };
     if (!PHASES[live.phase]) return false;
@@ -1768,6 +2099,7 @@
     }
     // 逐项还原（快照口径字段与 v1 相同，只是取的是「当前时刻」的值而非章首值）
     var attrs2 = Object.assign({}, live.attrs);
+    this._migrateAttrs(obj, attrs2);
     for (var ak3 in this.d.ATTR_NAMES) {                        // 缺失维度按 INIT 补齐
       if (attrs2[ak3] == null) attrs2[ak3] = this._clampA(ak3, this.d.INIT[ak3] != null ? this.d.INIT[ak3] : 0);
     }
@@ -1809,6 +2141,10 @@
     if (rid && !rev) { this.eventId = this.pendingEventId || this.eventId; this.pendingEventId = null; }
     this.currentRandom = rev;
     this.backtracksThisChapter = bt;
+    // 广告点位计数随档恢复（2026-10-25,防读档刷次数;旧档无此字段按全新计）
+    this._ads = this._readAds(obj.ads);
+    this._pendingDeath = null;
+    this._lastRiskFail = null;
     this.randomCount = (typeof live.randomCount === 'number' && isFinite(live.randomCount) && live.randomCount >= 0) ? Math.floor(live.randomCount) : 0;
     // 际遇牌堆按 id 从本章全集重建（未知/重复 id 丢弃；缺 ids 时按全集恢复）
     var fullDeck = this._buildChapterDeck(this.chapterIdx);
@@ -1876,7 +2212,7 @@
   Game.prototype.finishEnding = function (id, variant) {
     this._newAch = [];
     // 数据驱动结局成就：ENDINGS[E].ach[] + variantAch[variant][]；逆天结局通用追加 nitian（剧本有定义时）
-    var def0 = this.d.ENDINGS[id];
+    var def0 = this.d.ENDINGS[id] || GLOBAL_ENDINGS[id];   // v3.0：本本优先，缺则取引擎内置（E14）
     var achIds = (def0 && def0.ach || []).slice();
     if (def0 && def0.variantAch && variant && def0.variantAch[variant]) achIds = achIds.concat(def0.variantAch[variant]);
     if (def0 && def0.nitian && this.d.ACHIEVEMENTS && this.d.ACHIEVEMENTS.nitian) achIds.push('nitian');
@@ -1890,7 +2226,7 @@
 
   Game.prototype.buildEnding = function (id, variant) {
     var self = this;
-    var def = this.d.ENDINGS[id];
+    var def = this.d.ENDINGS[id] || GLOBAL_ENDINGS[id];
     // v2.0.6：结局不存在时不再抛 TypeError（finishEnding('E99') 曾直接崩在 def.variants）。
     // 回落到剧本的死亡结局 E8；连 E8 都没有时给一个最小可渲染的结局对象，
     // 不让一次数据不一致在最坏的时刻（玩家濒死/收束）变成崩溃。
@@ -2028,6 +2364,7 @@
   Game.prototype.attrWord = function (k) {
     var def = null;
     this.d.ATTRS.forEach(function (a) { if (a.k === k) def = a; });
+    if (!def || !def.words) return '—';
     var v = this.attrs[k];
     for (var i = 0; i < def.words.length; i++) if (v >= def.words[i][0]) return def.words[i][1];
     return def.words[def.words.length - 1][1];

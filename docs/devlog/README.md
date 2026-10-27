@@ -16,6 +16,7 @@
 | [devlog-day12.md](devlog-day12.md) | DAY 12 | 配音全量覆盖 1927 条 + 五首主题曲;封存 Lua 版,转向 H5(规则引擎原样复用) |
 | [devlog-day13.md](devlog-day13.md) | DAY 13–16 | H5 四天:六页面+罗盘 → 全量审查(5 高危 15 中危)→ 存档语义换代(v2.2.0 轮次存档)→ 云存档/图鉴/朝代预告 |
 | [devlog-day17.md](devlog-day17.md) | DAY 17–19 | 配音换整段合并口径(3854→1200 条)+ 音效系统 + 财富见底锁 + 动效体系四批落地 |
+| [devlog-day25.md](devlog-day25.md) | 赛后迭代(10-25) | 激励视频广告六点位接入:续命走死亡拦截不占回溯,容器外零痕迹 |
 | [devlog-material-overturns.md](devlog-material-overturns.md) | 附 | 投稿物料翻车记录(非日更) |
 
 ## 阅读线索

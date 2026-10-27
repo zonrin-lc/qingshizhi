@@ -1,0 +1,49 @@
+﻿REQ counts {"caixue":4,"wuli":8,"biancai":3,"shengwang":1,"moulue":3,"junxin":2,"quanshi":1,"caifu":13,"minChapter":2}
+IF counts {"tupo":1,"weiji":1,"devMin":6,"wuli":2,"zgMax":2,"shengwang":2,"junxin":1}
+FLAGS {"liangyin":1,"ciyin":1,"zhanwei":1,"shewei":1,"kuijiang":1,"shejiang":1,"xiangdao":1}
+--- all ifs ---
+3-2 死战不降，与士卒共存亡 {"tupo":55} -> "3-2b"
+5-2 抗不受簿，静候军法 {"weiji":60} -> {"ending":"E8","variant":"duibi"}
+5-2b 仍请前驱，追亡逐北 {"devMin":46} -> "5-2c"
+5-2c 直捣中坚，先死单于 {"wuli":78,"zgMax":49,"devMin":46} -> {"ending":"E6"}
+5-2c 直捣中坚，先死单于 {"wuli":70,"devMin":46} -> {"ending":"E7"}
+5-2c 缠斗待援，不求必胜 {"shengwang":65,"zgMax":59,"devMin":46} -> {"ending":"E7"}
+5-3 且忍之——对簿之后再论 {"devMin":21,"junxin":45} -> {"ending":"E4"}
+5-3 麾下夺刀，拥将南归 {"devMin":21,"shengwang":60} -> {"ending":"E4"}
+--- all reqs ---
+0-3 | 上疏求外放守边 | {"caixue":25}
+1-1 | 单骑出哨，夜探敌营 | {"wuli":55}
+2-1 | 上表自陈，请留上谷 | {"biancai":35}
+2-1 | 连夜出击，再打一仗再走 | {"wuli":60}
+2-2 | 诈其后退，反身突击 | {"wuli":65}
+2-4 | 上书论边事，自陈方略 | {"caixue":35}
+3-1 | 独率本部，衔尾急追 | {"wuli":60}
+3-2b | 上书自辩，称敌众我寡 | {"caixue":40}
+4-3 | 主动出击，数出塞击胡 | {"wuli":60}
+4-4 | 遣使催博望侯，并力而战 | {"biancai":35}
+5-1 | 抗表固争，以死明志 | {"shengwang":60}
+5-1 | 领令东行，预筹向导 | {"moulue":45}
+5-2b | 仍请前驱，追亡逐北 | {"wuli":55}
+5-2c | 直捣中坚，先死单于 | {"wuli":70}
+5-2c | 缠斗待援，不求必胜 | {"moulue":50}
+5-3 | 麾下夺刀，拥将南归 | {"junxin":50}
+C-1 | 提兵迎战 | {"wuli":55}
+C-1 | 虚张旗鼓，疑兵却敌 | {"moulue":45}
+C-2 | 上书自辩 | {"caixue":40}
+C-2 | 走门路消解 | {"quanshi":20}
+C-3 | 推诚置腹，收服其心 | {"junxin":40}
+C-DEATH | 散尽家财，赎罪脱身 | {"caifu":30}
+C-DEATH | 面折廷争，以理自明 | {"biancai":50}
+--- endings refs ---
+E8/zhanmo,E8/fumo,E2,E8/duibi,E5,E5,E5,E6,E7,E8/zhanmo,E7,E1,E4,E3,E4,E3
+--- flags declared in eff ---
+{"liangyin":1,"ciyin":1,"zhanwei":1,"shewei":1,"kuijiang":1,"shejiang":1,"xiangdao":1}
+--- actions by chapter counts ---
+c0 16
+c1 16
+c2 17
+c3 17
+c4 16
+c5 16
+--- HIDDEN use? ---
+zg refs ["\"zg\""]

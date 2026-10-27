@@ -37,6 +37,7 @@ import {
   whyCannotSave, type Slot, type SecRec,
 } from './game/saves';
 import { injectCollection } from './game/collection';
+import { preloadAds } from './game/ads';
 import { initTapCloud, isTapEnv, requestExit as requestAppExit } from './game/tapcloud';
 import { btn, el, lbl, toast as kitToast } from './ui/kit';
 
@@ -88,8 +89,8 @@ async function smokeGame(): Promise<string> {
     else break;
   }
   if (g.phase !== 'ending') return `未收敛(guard=${guard}, phase=${g.phase})`;
-  const e = (g as unknown as { ending: { id: string; grade: string; total: number } }).ending;
-  return `${e.id}·${e.grade}·${e.total}`;
+  const e = (g as unknown as { ending: { id: string } }).ending;
+  return e.id;
 }
 
 function bootstrap(): void {
@@ -120,6 +121,8 @@ async function start(shell: ReturnType<typeof buildShell>): Promise<void> {
     return;
   }
   console.info('[青史志] 自检通过 · 冒烟', smoke);
+  // 激励视频预载(2026-10-25):容器外/总开关关时是空操作;失败静默,点位按当时状态自行降级
+  preloadAds();
 
   let session: Session | null = null;
   /** 当前对局的剧本 key,存档页高亮用 */

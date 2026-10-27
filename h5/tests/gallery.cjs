@@ -15,8 +15,8 @@ const DRIVER = `(async () => {
   const q = s => document.querySelector(s);
   const qa = s => [...document.querySelectorAll(s)];
 
-  // 播种:李斯 E1 达成 2 回(乙)、E4 变体 kuaiji 1 回(甲下)、E6 1 回(甲上),
-  // E2 1 回但评级是旧档字母 B —— 读入时应迁移显示为「乙下」;其余剧本空白
+  // 播种:李斯 E1 达成 2 回、E4 变体 kuaiji 1 回、E6 1 回,
+  // E2 1 回但带旧档字母 B / 旧最佳分字段 —— 2026-10-26 起评分与评级不再展示,旧字段不应泄露到卡面
   localStorage.setItem('qingshi.col.v1.lisi', JSON.stringify({
     gloss: [], ach: [],
     endings: {
@@ -37,13 +37,13 @@ const DRIVER = `(async () => {
   if (!item) return { ok: false, why: '主菜单没有「青 史 图 鉴」' };
   item.click();
 
-  // 五剧本异步加载:等缩略图计数全部落地 + 默认选中本(李斯)的条目铺完
+  // 十二剧本异步加载:等缩略图计数全部落地 + 默认选中本(李斯)的条目铺完
   let ready = false;
   for (let i = 0; i < 100; i++) {
     await sleep(100);
     const cnts = qa('.saves__thumbs .stab__cnt');
-    ready = cnts.length === 5 && cnts.every(c => c.textContent.includes('结局'))
-      && qa('.galsec .galent').length === 20;
+    ready = cnts.length === 12 && cnts.every(c => c.textContent.includes('结局'))
+      && qa('.galsec .galent').length === 32;
     if (ready) break;
   }
   if (!ready) return { ok: false, why: '数据没加载完', secs: qa('.galsec').length };
@@ -71,8 +71,9 @@ const DRIVER = `(async () => {
     const box = q('.gallery .galdetail');
     detail.opened = !!(ov && !ov.hidden && box);
     detail.hasName = !!box && box.textContent.includes('东市之叹');
-    // 2026-10-20 拍板:详情浮层达成行改版为「累计达成N回」(落在太史公曰后,无空格)
-    detail.hasStat = !!box && box.textContent.includes('乙') && box.textContent.includes('55') && box.textContent.includes('累计达成2回');
+    // 2026-10-20 拍板:详情浮层达成行改版为「累计达成N回」(落在太史公曰后,无空格);
+    // 2026-10-26 起不再展示总分与评级
+    detail.hasStat = !!box && box.textContent.includes('累计达成2回') && !box.textContent.includes('55') && !box.textContent.includes('乙');
     detail.hasZhuan = !!box && box.textContent.includes('太史公曰');
     const closeBtn = box ? [...box.querySelectorAll('.btn')].find(b => b.textContent.includes('收')) : null;
     if (closeBtn) closeBtn.click();
@@ -127,18 +128,18 @@ withPage(async ({ evaluate, consoleErrors }) => {
   }
 
   const ok = report('青史图鉴', [
-    ['图鉴页打开,立绘卡默认李斯 + 5 枚缩略图', out.ok === true && out.portraitName === '李 斯' && out.sw?.count === 5],
-    ['李斯进度 结局 4/20', out.lisiProg === '结局 4/20'],
-    ['李斯条目 20 条(本体+变体)', out.entryCount === 20],
-    ['已达成条目显示名字/简介/次数', !!out.e1Text && out.e1Text.includes('东市之叹') && out.e1Text.includes('位极人臣而终受五刑') && out.e1Text.includes('达成 2 回') && out.e1Text.includes('55') && out.e1Text.includes('乙')],
-    ['旧档字母评级迁移(B → 乙下)', !!out.e2Text && out.e2Text.includes('兰陵归鼠') && out.e2Text.includes('乙下') && !out.e2Text.includes('B')],
+    ['图鉴页打开,立绘卡默认李斯 + 12 枚缩略图', out.ok === true && out.portraitName === '李 斯' && out.sw?.count === 12],
+    ['李斯进度 结局 4/32', out.lisiProg === '结局 4/32'],
+    ['李斯条目 32 条(本体+变体)', out.entryCount === 32],
+    ['已达成条目显示名字/简介/次数(不显示总分与评级)', !!out.e1Text && out.e1Text.includes('东市之叹') && out.e1Text.includes('位极人臣而终受五刑') && out.e1Text.includes('达成 2 回') && !out.e1Text.includes('55') && !out.e1Text.includes('最佳') && !out.e1Text.includes('乙')],
+    ['旧档字母评级/旧最佳分不再泄露', !!out.e2Text && out.e2Text.includes('兰陵归鼠') && !out.e2Text.includes('48') && !out.e2Text.includes('乙下') && !out.e2Text.includes('B')],
     ['变体条目带 galent--variant 类与自身名字', out.kvIsVariant === true && !!out.kvText && out.kvText.includes('会稽老丈')],
-    ['未达成条目只留谜面(16 条,不泄露名字)', out.unknownCount === 16 && out.unknownLeak === false],
-    ['聚合条:总览 4 / 82,五印计数正确(图标 + n/m)', out.ovText.includes('4 / 82') && out.ovText.includes('1/8') && out.ovText.includes('1/12') && out.ovText.includes('0/33')],
-    ['已达成卡点开结算详情(名/评级/最佳/次数/太史公曰)', out.detail?.opened === true && out.detail?.hasName === true && out.detail?.hasStat === true && out.detail?.hasZhuan === true],
+    ['未达成条目只留谜面(28 条,不泄露名字)', out.unknownCount === 28 && out.unknownLeak === false],
+    ['聚合条:总览 4 / 245,八印计数正确(图标 + n/m)', out.ovText.includes('4 / 245') && out.ovText.includes('1/23') && out.ovText.includes('1/42') && out.ovText.includes('1/40') && out.ovText.includes('0/77') && out.ovText.includes('0/5') && out.ovText.includes('0/11')],
+    ['已达成卡点开结算详情(名/次数/太史公曰,无总分与评级)', out.detail?.opened === true && out.detail?.hasName === true && out.detail?.hasStat === true && out.detail?.hasZhuan === true],
     ['收起后浮层关闭,未达成卡点了不开', out.detail?.closed === true && out.detail?.unkQuiet === true],
-    ['切缩略图到荆轲:分节 0/18、18 条目、立绘换名签', out.sw?.jkProg === '结局 0/18' && out.sw?.jkEntries === 18 && out.sw?.jkPortrait === '荆 轲'],
-    ['切回李斯进度恢复 4/20', out.sw?.back === '结局 4/20'],
+    ['切缩略图到荆轲:分节 0/32、32 条目、立绘换名签', out.sw?.jkProg === '结局 0/32' && out.sw?.jkEntries === 32 && out.sw?.jkPortrait === '荆 轲'],
+    ['切回李斯进度恢复 4/32', out.sw?.back === '结局 4/32'],
     ['返回回到主菜单', out.menuBack === true],
     ['控制台无错误', consoleErrors().length === 0],
   ]);

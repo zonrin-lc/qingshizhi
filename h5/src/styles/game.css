@@ -544,33 +544,7 @@
   align-items: baseline;
 }
 
-/* ---------- 结局评分 ---------- */
-.score {
-  display: flex;
-  align-items: center;
-  gap: var(--sp-sm);
-  margin-bottom: var(--sp-xs);
-}
-.score .meter {
-  flex: 1 1 auto;
-}
-.score__k {
-  flex: 0 0 3rem;
-  font-size: var(--fs-note);
-}
-.score__v {
-  flex: 0 0 2.5rem;
-  text-align: right;
-  font-size: var(--fs-note);
-}
-.score__v--big {
-  font-size: var(--fs-title);
-  flex-basis: 3.5rem;
-}
-.score--total {
-  margin: var(--sp-md) 0;
-  justify-content: center;
-}
+/* ---------- 印章 ---------- */
 .seal {
   display: inline-flex;
   align-items: center;
@@ -582,13 +556,6 @@
   color: var(--zhu);
   font-family: var(--font-kai);
   font-size: var(--fs-ui);
-}
-.seal--big {
-  /* 2026-10-19 拍板:结局/详情里的评级只留朱色文字,去掉红框 */
-  border: none;
-  width: auto;
-  height: auto;
-  font-size: var(--fs-h2);
 }
 
 /* ---------- 竖排/印章(备用) ---------- */

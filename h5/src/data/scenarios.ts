@@ -35,6 +35,8 @@ export interface ScenarioMeta {
   protag: string;
   /** 结局总数(含变体前的顶层结局数),存档页状态行用 */
   endings: number;
+  /** 所属朝代(选择页朝代罗盘按它分桶);缺省视为秦 */
+  dynasty?: string;
 }
 
 export type ScenarioEntry = ScenarioMeta;
@@ -55,6 +57,13 @@ const loaders: Record<string, () => Promise<{ default: ScenarioData }>> = {
   hanxin: () => import('@data/hanxin.json').then((m) => ({ default: m.default as unknown as ScenarioData })),
   xiangyu: () => import('@data/xiangyu.json').then((m) => ({ default: m.default as unknown as ScenarioData })),
   chensheng: () => import('@data/chensheng.json').then((m) => ({ default: m.default as unknown as ScenarioData })),
+  liuche: () => import('@data/liuche.json').then((m) => ({ default: m.default as unknown as ScenarioData })),
+  huoqubing: () => import('@data/huoqubing.json').then((m) => ({ default: m.default as unknown as ScenarioData })),
+  liguang: () => import('@data/liguang.json').then((m) => ({ default: m.default as unknown as ScenarioData })),
+  wangmang: () => import('@data/wangmang.json').then((m) => ({ default: m.default as unknown as ScenarioData })),
+  wangzhaojun: () => import('@data/wangzhaojun.json').then((m) => ({ default: m.default as unknown as ScenarioData })),
+  huatuo: () => import('@data/huatuo.json').then((m) => ({ default: m.default as unknown as ScenarioData })),
+  dongfangshuo: () => import('@data/dongfangshuo.json').then((m) => ({ default: m.default as unknown as ScenarioData })),
 };
 
 /** 已加载的剧本数据缓存 —— 同局内重复取不该再走一次 import */

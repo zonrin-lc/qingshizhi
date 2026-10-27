@@ -79,11 +79,30 @@ interface TapFileSystemManager {
   }): void;
 }
 
+/**
+ * 激励视频广告(2026-10-25 接入,game/ads.ts 使用)。
+ * 容器特性(对齐 wx 风格):createRewardedVideoAd 按 adUnitId 单例,创建后自动拉素材;
+ * 素材未就绪时 show() 会 reject;看完关闭后容器自动拉下一份。
+ * 广告位用平台固定横屏激励位 1054323(勿自建,自建位恒报 err 1003)。
+ */
+interface TapRewardedVideoAd {
+  load(): Promise<void> | void;
+  show(): Promise<void> | void;
+  onLoad(cb: () => void): void;
+  onClose(cb: (res: { isEnded: boolean }) => void): void;
+  onError(cb: (err: { errCode?: number; errMsg?: string }) => void): void;
+}
+
 interface TapGlobal {
   env: { USER_DATA_PATH: string };
   login(opts?: TapCallbackOpts<TapLoginRes>): void;
   getCloudSaveManager(): TapCloudSaveManager;
   getFileSystemManager(): TapFileSystemManager;
+  /** 激励视频(可选:容器外为 undefined,业务侧特性探测后再调) */
+  createRewardedVideoAd?(opts: { adUnitId: string }): TapRewardedVideoAd;
+  /** 退后台/回前台(广告看门狗冻结计时用) */
+  onHide?(cb: () => void): void;
+  onShow?(cb: () => void): void;
   /**
    * 退出当前小游戏/结束 H5 容器进程。
    *

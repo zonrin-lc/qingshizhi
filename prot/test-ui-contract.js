@@ -622,7 +622,7 @@ let skipped = 0;
   // 注意快照是 enterChapter 时刻拍的，故闸必须由 enterChapter 自身触发才在快照里。
   const g3 = new E.Game(D, 'normal', rngHigh);
   g3.randomOn = false; g3.start();
-  g3.attrs.shengwang = 90; g3.attrs.junxin = 10;   // 触发【功高震主】→ _once._gonggao
+  g3.attrs.shengwang = 80; g3.attrs.junxin = 10;   // 触发【功高震主】→ _once._gonggao（上限 80）
   g3.enterChapter(1);
   const sv = JSON.parse(JSON.stringify(g3.exportSave()));
   const g4 = new E.Game(D, 'normal', rngHigh);
@@ -663,15 +663,15 @@ let skipped = 0;
   const D = require(FILES.lisi);
   const g = new E.Game(D, 'normal', rngHigh);
   g.start(); g.enterChapter(1);
-  g.attrs.quanshi = 99;
+  g.attrs.quanshi = 79;
   const chg = g.applyEff({ attrs: { quanshi: 10 } });
   const q = chg.find(c => c.k === 'quanshi');
-  if (q && q.delta === 1 && g.attrs.quanshi === 100) pass++;
+  if (q && q.delta === 1 && g.attrs.quanshi === 80) pass++;
   else { fail++; console.log('✘ 触顶虚报：delta=' + (q && q.delta) + ' 实际=' + g.attrs.quanshi); }
   // 归零条目不列
   const g2 = new E.Game(D, 'normal', rngHigh);
   g2.start(); g2.enterChapter(1);
-  g2.attrs.quanshi = 100;
+  g2.attrs.quanshi = 80;
   const chg2 = g2.applyEff({ attrs: { quanshi: 10 } });
   if (chg2.filter(c => c.k === 'quanshi').length === 0) pass++;
   else { fail++; console.log('✘ 归零条目仍被列出：' + JSON.stringify(chg2)); }
@@ -680,7 +680,7 @@ let skipped = 0;
   g3.start(); g3.enterChapter(1);
   g3.attrs.quanshi = 10;
   g3._setAttrRaw('quanshi', 250);
-  const capped = g3.attrs.quanshi === 100 && g3.peak.quanshi === 100;
+  const capped = g3.attrs.quanshi === 80 && g3.peak.quanshi === 80;
   g3._setAttrRaw('quanshi', -20);
   const floored = g3.attrs.quanshi === 0;
   if (capped && floored) pass++;

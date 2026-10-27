@@ -418,7 +418,7 @@ withPage(async ({ evaluate, load, enterGame, consoleErrors }) => {
       `存时 ${b.caixue}/${b.caifu} 读后 ${loadRes.caixue}/${loadRes.caifu}`],
     ['回溯计数归零', loadRes.backtracks === 0],
     ['存档页可打开', uiRes.shown === true],
-    ['存档页有 5 个页签(5 剧本,无「全部」)', uiRes.tabs === 5],
+    ['存档页有 12 个页签(12 剧本,无「全部」)', uiRes.tabs === 12],
     ['存档页有 6 个槽位', uiRes.slots === 6],
     ['存档页显示已占用槽位', uiRes.filled >= 1],
     ['切回有档剧本后槽位齐全', uiRes.back && uiRes.back.slots === 6 && uiRes.back.filled >= 1],

@@ -117,11 +117,12 @@
   transition: width 0.5s ease;
 }
 
-/* ---------- 印章收集(图标 + n/m,五枚撑满整行与左侧进度条对齐) ---------- */
+/* ---------- 印章收集(图标 + n/m;五印 + 归隐/江湖/富家共八枚,四列两行) ---------- */
 .galseals {
-  display: flex;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   align-items: center;
-  justify-content: space-between;
+  gap: var(--sp-xs) var(--sp-sm);
   /* 区域整体往下让一档,与左侧面板视觉对齐 */
   padding: var(--sp-md) 0 var(--sp-xs);
 }
@@ -129,6 +130,7 @@
   display: flex;
   align-items: center;
   gap: 6px;
+  min-width: 0;
 }
 .galseal__icon {
   width: 2.3rem;
@@ -267,15 +269,6 @@
   font-size: var(--fs-cap);
   letter-spacing: 0.04em;
 }
-.galent__grade {
-  flex: none;
-  font-size: var(--fs-title);
-  font-weight: 700;
-  color: var(--ink-dim);
-}
-.galent__grade.is-top {
-  color: var(--zhu);
-}
 
 /* 已达成卡可点出结算详情 */
 .galent.is-done {
@@ -322,24 +315,6 @@
 .galdetail__info .overlay__title::after {
   display: none;
 }
-/* 成绩行在信息列内靠左,不跟半栏居中 */
-.galdetail__info .score--total {
-  justify-content: flex-start;
-  margin: 0 0 var(--sp-xs);
-}
-/* 成绩行三项(2026-10-20 拍板):字号一致(1rem)、去掉 3/2.5/3.5rem 定宽
-   带来的大空隙,间距收到一档 */
-.galdetail__info .score--total {
-  gap: var(--sp-xs);
-}
-.galdetail__info .score--total .score__k,
-.galdetail__info .score--total .score__v {
-  flex: 0 0 auto;
-  font-size: 1rem;
-}
-.galdetail__info .score--total .seal--big {
-  font-size: 1rem;
-}
 /* 累计达成:落在太史公曰与按钮之间(2026-10-20 拍板),字号与太史公曰正文一致 */
 .galdetail__meta {
   margin: var(--sp-sm) 0 0;
@@ -360,10 +335,8 @@
   /* 不再自设 40vh 内滚(2026-10-20 拍板):长文让弹框整体长高,
      由 overlay 一级滚动兜底,文本区自身不出滚动条 */
 }
-/* 移动端详情头部(2026-10-20 拍板):隐藏分数只留评级,第一行
-   「结局名 · 评级」;图标与文字列收紧成一个整体并保持居中;
-   「累计达成」已移出头部(见 .galdetail__meta 全局规则);
-   「·」分隔符用伪元素补在评级组前 */
+/* 移动端详情头部(2026-10-20 拍板,2026-10-26 去评级/去总分):图标与文字列
+   收紧成一个整体并保持居中;「累计达成」已移出头部(见 .galdetail__meta 全局规则) */
 @media (max-width: 880px), (orientation: landscape) and (max-height: 520px) {
   .galdetail__zhuan { line-height: 1.1; }
   /* 头部整体居中(2026-10-20 拍板) */
@@ -376,20 +349,8 @@
     gap: var(--sp-sm);
   }
   .galdetail__info .overlay__title { margin: 0; font-size: 1.2rem; }
-  /* 成绩行外壳收成内联项;最佳分数隐藏 */
-  .galdetail__info .score--total { margin: 0; gap: var(--sp-sm); }
-  .galdetail__info .score__k,
-  .galdetail__info .score__v { display: none; }
-  .galdetail__info .score--total .seal--big { font-size: 1.2rem; }
-  .galdetail__info .score--total::before {
-    content: '·';
-    color: var(--ink-dim);
-    font-size: 1.2rem;
-  }
   /* 累计达成(已移出头部):字号与窄屏太史公曰正文一致(game.css 同断点 .prose *0.95),文字居中 */
   .galdetail__meta { font-size: calc(var(--fs-body) * 0.95); text-align: center; }
-  /* 结局卡小字(2026-10-21 拍板):移动端去掉「· 最佳 N」,只留达成回数 */
-  .galent__best { display: none; }
 }
 
 /* ---------- 窄屏(2026-10-19 三次拍板):布局逐条参照存档页 save.css 窄屏口径——
@@ -484,8 +445,7 @@
     font-size: 1.2rem;
   }
   .galseals {
-    justify-content: space-between;
-    gap: 2px;
+    gap: 2px var(--sp-xs);
     padding: var(--sp-xs) 0 0;
   }
   .galseal {

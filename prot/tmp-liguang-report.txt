@@ -1,0 +1,495 @@
+﻿=== KEYS === ATTRS,ATTR_NAMES,INIT,AGE,ILLNESS,ACTION_RULES,DIFFICULTY,SCENARIO,HIDDEN,MERIT_MAP,PERSIST,DEV_BANDS,ENDINGS,CHAPTERS,CORRECTIONS,ACHIEVEMENTS,KEY_NODE_NAMES,RANDOM_EVENTS,CRISIS_EVENTS,ACTIONS,GLOSSARY
+=== ATTRS ===
+[{"k":"tupo","n":"体魄","words":[[80,"老当益壮"],[55,"筋骨如铁"],[25,"尚可驰逐"],[0,"力竭体衰"]]},{"k":"wuli","n":"武力","words":[[80,"射石没羽"],[55,"万人之敌"],[25,"弓马娴熟"],[0,"力不能张"]]},{"k":"caixue","n":"文才","words":[[75,"下笔成章"],[55,"文墨通达"],[35,"能书能算"],[0,"讷口少文"]]},{"k":"moulue","n":"谋略","words":[[80,"算无遗策"],[55,"知兵善谋"],[25,"粗识行阵"],[0,"但有血气"]]},{"k":"biancai","n":"辩才","words":[[80,"舌动朝堂"],[55,"应对如流"],[25,"能申其志"],[0,"口不能道辞"]]},{"k":"caifu","n":"财富","words":[[70,"廪禄充盈"],[40,"俸禄有余"],[15,"薄俸自给"],[0,"家无余财"]]},{"k":"shengwang","n":"名声","words":[[80,"天下无双"],[50,"名闻边塞"],[25,"军中有名"],[0,"默默无闻"]]},{"k":"quanshi","n":"权势","words":[[80,"节制方面"],[50,"位列九卿"],[25,"二千石吏"],[0,"白身无援"]]},{"k":"zhengji","n":"政绩","words":[[80,"功盖当世"],[55,"治郡有声"],[25,"守土称职"],[0,"寸功未立"]]},{"k":"junxin","n":"君心","words":[[70,"天子简在"],[45,"圣眷尚温"],[20,"循资待命"],[0,"上意已疏"]]},{"k":"weiji","n":"危机","words":[[90,"命悬刀笔"],[70,"风议满朝"],[40,"暗流涌动"],[0,"岁月静好"]],"inverse":true}]
+=== INIT === {"tupo":45,"wuli":50,"caixue":25,"moulue":30,"biancai":20,"caifu":20,"shengwang":15,"quanshi":5,"zhengji":0,"junxin":12,"weiji":10}
+=== AGE === {"init":16,"bands":[[40,0],[50,-1],[58,-2],[200,-3]],"longevity":[[60,1],[68,2]]}
+=== ACTION_RULES === {"diminish":false}
+=== DIFFICULTY === {"story":{"n":"剧情","wj":0.6,"corr":0.5,"coef":0.8,"backtrack":-1,"lethal":false,"hideAttrs":false,"desc":"数值全可见，无限回溯，危机增长放缓，不会致死"},"normal":{"n":"普通","wj":1,"corr":1,"coef":1,"backtrack":1,"lethal":true,"hideAttrs":false,"desc":"标准体验，每章可回溯一次"},"hardcore":{"n":"硬核","wj":1.2,"corr":1.3,"coef":1.25,"backtrack":0,"lethal":true,"hideAttrs":true,"desc":"危机×1.2，无回溯，属性仅以状态词显示"}}
+=== SCENARIO === {"id":"liguang","name":"李广 · 难封之局","sub":"冯唐易老，李广难封","era":"前 184 — 前 119","protag":"李广","desc":"打了一辈子匈奴的飞将军，七十余战无一封——这一回，你自己决定怎么谢幕。","recommend":"进阶向（侯运难移，逆天须先破命数）"}
+=== HIDDEN === {"init":20,"name":"侯运","showFrom":2,"words":[[70,"命数如铁"],[50,"天意难回"],[30,"运道沉浮"],[0,"犹有可图"]]}
+=== PERSIST === {"junxinFrom":2}
+=== DEV_BANDS === [{"max":20,"name":"循史","color":"#7fa8a0"},{"max":45,"name":"微澜","color":"#c9a959"},{"max":70,"name":"改流","color":"#c97a3a"},{"max":100,"name":"逆天","color":"#b0432f"}]
+=== MERIT_MAP === {"夺旗":8,"却胡":12,"飞将":15,"全军":15,"彻侯":25}
+=== CHAPTERS ===
+c0 c0 序章 ｜ 良家子 age=16 start=0-1
+  ev 0-1 萧关从军 dc=
+    [0] 冲锋陷阵，杀首虏多 req={} eff={"wuli":3,"shengwang":3} flags=[] to="0-2"
+    [1] 稳扎稳打，先学行阵 req={} eff={"caixue":2,"moulue":2,"shengwang":-2} flags=[] to="0-2"
+    [2] 夜出射猎，试胆于野 req={} eff={"wuli":2,"tupo":-1,"weiji":3} flags=[] to="0-2"
+  ev 0-2 文帝之叹 dc=
+    [0] 顿首拜谢，默记此言 req={} eff={"junxin":5,"shengwang":3} flags=[] to="0-3"
+    [1] 当殿自请击匈奴 req={} eff={"junxin":-3,"shengwang":2,"weiji":2} flags=[] to="0-3"
+    [2] 叩问：何时方是臣之时？ req={} eff={"biancai":2,"caixue":2,"junxin":-2} flags=[] to="0-3"
+  ev 0-3 郎署岁月 dc=
+    [0] 白日侍值，夜习骑射 req={} eff={"wuli":2,"caixue":2} flags=[] to="NEXT"
+    [1] 结交同僚，广通声气 req={} eff={"biancai":2,"quanshi":2,"caifu":-2} flags=[] to="NEXT"
+    [2] 上疏求外放守边 req={"caixue":25} eff={"junxin":2,"zhengji":2} flags=[] to="NEXT"
+c1 c1 第一章 ｜ 昌邑夺旗 age=30 start=1-1
+  ev 1-1 坚壁昌邑 dc=
+    [0] 遵令坚壁，伺机而动 req={} eff={"moulue":3,"caixue":2} flags=[] to="1-2"
+    [1] 单骑出哨，夜探敌营 req={"wuli":55} eff={"wuli":2,"moulue":2,"weiji":3} flags=[] to="1-2"
+    [2] 上书请战，愿为先锋 req={} eff={"junxin":-2,"caixue":2} flags=[] to="1-2"
+  ev 1-2 昌邑夺旗 dc=
+    [0] 先登夺旗，显功名昌邑下 req={} eff={"wuli":3,"shengwang":8,"tupo":-2} flags=[] to="1-3"
+    [1] 护旗斩将，先救袍泽 req={} eff={"wuli":2,"shengwang":3,"junxin":3} flags=[] to="1-3"
+    [2] 集射手乱其城头，不独冒进 req={} eff={"junxin":5,"shengwang":2,"moulue":2} flags=[] to="1-3"
+  ev 1-3 梁王之印 dc=
+    [0] 受印——盛情难却 req={} eff={"shengwang":3,"junxin":-8,"quanshi":2} flags=["liangyin"] to="NEXT"
+    [1] 正色辞印，只受汉封 req={} eff={"junxin":5,"shengwang":-2} flags=["ciyin"] to="NEXT"
+    [2] 受印而即刻转呈太尉 req={} eff={"moulue":2,"junxin":2,"weiji":2} flags=[] to="NEXT"
+c2 c2 第二章 ｜ 七郡射虎 age=34 start=2-1
+  ev 2-1 公孙昆邪之泣 dc=
+    [0] 受诏徙上郡 req={} eff={"shengwang":3,"junxin":-2} flags=[] to="2-2"
+    [1] 上表自陈，请留上谷 req={"biancai":35} eff={"junxin":3,"shengwang":2} flags=[] to="2-2"
+    [2] 连夜出击，再打一仗再走 req={"wuli":60} eff={"wuli":2,"shengwang":3,"weiji":4,"junxin":-3} flags=[] to="2-2"
+  ev 2-2 百骑却胡 dc=
+    [0] 解鞍纵马，以示不走 req={} eff={"moulue":5,"shengwang":8} flags=[] to="2-3"
+    [1] 且战且退，保全百骑 req={} eff={"moulue":3,"junxin":3,"shengwang":-2,"weiji":2} flags=[] to="2-3"
+    [2] 诈其后退，反身突击 req={"wuli":65} eff={"wuli":3,"shengwang":5,"tupo":-2,"weiji":3} flags=[] to="2-3"
+  ev 2-3 射石没羽 dc=
+    [0] 置之庭中，引以为戒 req={} eff={"wuli":3,"shengwang":3} flags=[] to="2-4"
+    [1] 广召宾客，当众复射 req={} eff={"shengwang":4,"weiji":2} flags=[] to="2-4"
+    [2] 刻石记事，以励将士 req={} eff={"junxin":3,"shengwang":2,"zhengji":2} flags=[] to="2-4"
+  ev 2-4 宽简之治 dc=
+    [0] 治军简易，爱乐为用 req={} eff={"junxin":8,"zhengji":2,"moulue":-2} flags=[] to="NEXT"
+    [1] 兼采程法，稍立部伍 req={} eff={"zhengji":5,"moulue":2,"junxin":-3} flags=[] to="NEXT"
+    [2] 上书论边事，自陈方略 req={"caixue":35} eff={"caixue":3,"zhengji":3,"junxin":2} flags=[] to="NEXT"
+c3 c3 第三章 ｜ 雁门之辱 age=55 start=3-1
+  ev 3-1 马邑之谋 dc=
+    [0] 随众罢兵，无功而还 req={} eff={"weiji":3,"junxin":-2} flags=[] to="3-2"
+    [1] 独率本部，衔尾急追 req={"wuli":60} eff={"wuli":2,"shengwang":3,"weiji":5} flags=[] to="3-2"
+    [2] 战前密劾诱敌之谋不足恃 req={} eff={"caixue":3,"moulue":3,"junxin":2} flags=[] to="3-2"
+  ev 3-2 雁门被虏 dc=
+    [0] 佯死夺骑，南驰归塞 req={} eff={"wuli":5,"shengwang":5,"weiji":10,"tupo":-3} flags=[] to="3-3"
+    [1] 死战不降，与士卒共存亡 req={} eff={"wuli":3,"shengwang":3} flags=[] to=[{"if":{"tupo":55},"to":"3-2b"},{"to":{"ending":"E8","variant":"zhanmo"}}]
+    [2] 力竭被擒，自此为虏 req={} eff={"shengwang":-5} flags=[] to={"ending":"E8","variant":"fumo"}
+  ev 3-2b 血路突围 dc=
+    [0] 俯首领罪，纳赎为民 req={} eff={"caifu":-10,"quanshi":-5,"weiji":3} flags=[] to="3-3"
+    [1] 上书自辩，称敌众我寡 req={"caixue":40} eff={"caixue":2,"weiji":5,"junxin":-3} flags=[] to="3-3"
+  ev 3-3 赎为庶人 dc=
+    [0] 归隐蓝田，与故人射猎 req={} eff={"weiji":-3,"quanshi":-5,"shengwang":-2} flags=[] to="NEXT"
+    [1] 聚徒授射，以待时变 req={} eff={"shengwang":3,"wuli":1,"caifu":2} flags=[] to="NEXT"
+    [2] 杜门谢客，借酒销日 req={} eff={"tupo":-3,"weiji":-5} flags=[] to="NEXT"
+c4 c4 第四章 ｜ 霸陵夜猎 age=58 start=4-1
+  ev 4-1 霸陵尉呵止 dc=
+    [0] 隐忍止宿，宿于亭下 req={} eff={"weiji":-3,"moulue":2} flags=[] to="4-2"
+    [1] 自报名号，斥其无状 req={} eff={"shengwang":2,"weiji":4,"junxin":-2} flags=[] to="4-2"
+    [2] 掷金于地，买路而过 req={} eff={"caifu":-3,"weiji":2} flags=[] to="4-2"
+  ev 4-2 复起右北平 dc=
+    [0] 请尉与俱，至军而斩之 req={} eff={"shengwang":3,"weiji":5,"junxin":-3} flags=["zhanwei"] to="4-3"
+    [1] 请尉与俱，赦而用之 req={} eff={"shengwang":2,"junxin":3,"moulue":2} flags=["shewei"] to="4-3"
+    [2] 不咎既往，单车赴任 req={} eff={"weiji":-3,"moulue":2} flags=[] to="4-3"
+    [3] 拜表辞谢，不复出山 req={} eff={"weiji":-5} flags=[] to={"ending":"E2"}
+  ev 4-3 飞将军 dc=
+    [0] 坐镇数年，匈奴避塞 req={} eff={"shengwang":5,"zhengji":5} flags=[] to="4-4"
+    [1] 主动出击，数出塞击胡 req={"wuli":60} eff={"wuli":2,"shengwang":3,"weiji":6,"zhengji":3} flags=[] to="4-4"
+    [2] 屯田实塞，作久守之计 req={} eff={"zhengji":8,"junxin":3,"shengwang":-2} flags=[] to="4-4"
+  ev 4-4 左贤王之围 dc=
+    [0] 圆阵死战，意气自如 req={} eff={"wuli":3,"shengwang":5,"tupo":-3,"junxin":5} flags=[] to="4-5"
+    [1] 不待援军，乘夜突围 req={} eff={"wuli":2,"shengwang":-3,"weiji":4,"junxin":3} flags=[] to="4-5"
+    [2] 遣使催博望侯，并力而战 req={"biancai":35} eff={"biancai":2,"moulue":2,"shengwang":2} flags=[] to="4-5"
+  ev 4-5 望气者之语 dc=
+    [0] 默然受之，认命而已 req={} eff={"weiji":-3} flags=["kuijiang"] to="NEXT"
+    [1] 不服命数，誓以功破之 req={} eff={"weiji":3,"shengwang":2} flags=[] to="NEXT"
+    [2] 设祭八百，忏悔杀降 req={} eff={"junxin":3,"weiji":-5} flags=["shejiang"] to="NEXT"
+c5 c5 第五章 ｜ 漠北迷道 age=65 start=5-1
+  ev 5-1 请前将军 dc=
+    [0] 固辞不得，愠怒就部 req={} eff={"weiji":5,"junxin":-5} flags=[] to="5-2"
+    [1] 抗表固争，以死明志 req={"shengwang":60} eff={"shengwang":3,"weiji":8,"junxin":-8} flags=[] to="5-2c"
+    [2] 领令东行，预筹向导 req={"moulue":45} eff={"caifu":-5,"moulue":3,"weiji":-3} flags=["xiangdao"] to="5-2b"
+    [3] 自请为大军殿后 req={} eff={"junxin":5,"shengwang":-3,"weiji":-5} flags=[] to="5-2b"
+  ev 5-2 东道失期 dc=
+    [0] 担罪于身，自诣幕府 req={} eff={"junxin":5,"shengwang":3} flags=[] to="5-3"
+    [1] 遣吏对簿，自守其军 req={} eff={"weiji":5,"junxin":-3} flags=[] to="5-3"
+    [2] 抗不受簿，静候军法 req={} eff={"weiji":8,"shengwang":-2} flags=[] to=[{"if":{"weiji":60},"to":{"ending":"E8","variant":"duibi"}},{"to":"5-3"}]
+  ev 5-2b 东路全师 dc=
+    [0] 功成不言，乞骸骨归 req={} eff={"shengwang":2} flags=[] to={"ending":"E5"}
+    [1] 仍请前驱，追亡逐北 req={"wuli":55} eff={"wuli":3,"shengwang":5,"weiji":5,"tupo":-3} flags=[] to=[{"if":{"devMin":46},"to":"5-2c"},{"to":{"ending":"E5"}}]
+    [2] 为麾下请封，己不与焉 req={} eff={"junxin":8,"shengwang":5} flags=[] to={"ending":"E5"}
+  ev 5-2c 独当单于 dc=
+    [0] 直捣中坚，先死单于 req={"wuli":70} eff={"weiji":15,"wuli":3,"tupo":-5} flags=[] to=[{"if":{"wuli":78,"zgMax":49,"devMin":46},"to":{"ending":"E6"}},{"if":{"wuli":70,"devMin":46},"to":{"ending":"E7"}},{"to":{"ending":"E8","variant":"zhanmo"}}]
+    [1] 缠斗待援，不求必胜 req={"moulue":50} eff={"weiji":10,"tupo":-4,"shengwang":5} flags=[] to=[{"if":{"shengwang":65,"zgMax":59,"devMin":46},"to":{"ending":"E7"}},{"to":"5-3"}]
+    [2] 力战突围，保全士卒 req={} eff={"junxin":5,"weiji":8,"tupo":-3} flags=[] to="5-3"
+  ev 5-3 引刀自刭 dc=
+    [0] 引刀自刭，不受刀笔之辱 req={} eff={"shengwang":10} flags=[] to={"ending":"E1"}
+    [1] 且忍之——对簿之后再论 req={} eff={"weiji":5} flags=[] to=[{"if":{"devMin":21,"junxin":45},"to":{"ending":"E4"}},{"to":{"ending":"E3"}}]
+    [2] 麾下夺刀，拥将南归 req={"junxin":50} eff={"junxin":5,"shengwang":5} flags=[] to=[{"if":{"devMin":21,"shengwang":60},"to":{"ending":"E4"}},{"to":{"ending":"E3"}}]
+=== RANDOM_EVENTS ===
+R R-1 射雕者现身 ch=[2,3] dc=
+    [0] 亲往射之 req={} eff={"wuli":2,"shengwang":2,"weiji":2} to="RETURN"
+    [1] 按兵不动，加哨而已 req={} eff={"moulue":2,"weiji":-2} to="RETURN"
+    [2] 设伏诱之 req={} eff={"moulue":3,"caifu":-2,"shengwang":1} to="RETURN"
+R R-2 程不识过访 ch=[2,3] dc=
+    [0] 与之论治军得失 req={} eff={"caixue":2,"zhengji":1} to="RETURN"
+    [1] 置酒尽欢，不谈兵事 req={} eff={"caifu":-3,"shengwang":2,"weiji":-2} to="RETURN"
+    [2] 闭门不见 req={} eff={"weiji":-2,"shengwang":-1} to="RETURN"
+R R-3 李蔡来访 ch=[3,5] dc=
+    [0] 坦然相待，如昔对酌 req={} eff={"biancai":2,"weiji":-2} to="RETURN"
+    [1] 托病不见 req={} eff={"weiji":-3,"shengwang":-2} to="RETURN"
+    [2] 借其势通一通关节 req={} eff={"quanshi":2,"junxin":1,"shengwang":-2} to="RETURN"
+R R-4 士卒争附 ch=[2,4] dc=
+    [0] 尽收之 req={} eff={"junxin":3,"caifu":-3,"weiji":2} to="RETURN"
+    [1] 择精壮者录之 req={} eff={"quanshi":2,"wuli":1} to="RETURN"
+    [2] 好言谢遣 req={} eff={"shengwang":2,"junxin":-2} to="RETURN"
+R R-5 夜猎疑虎 ch=[2,4] dc=
+    [0] 射之 req={} eff={"wuli":2} to="RETURN"
+    [1] 近前察之 req={} eff={"moulue":1,"tupo":-1} to="RETURN"
+    [2] 绕之而行 req={} eff={"weiji":-2} to="RETURN"
+R R-6 边市易马 ch=[2,4] dc=
+    [0] 倾俸易良马 req={} eff={"caifu":-4,"wuli":2} to="RETURN"
+    [1] 易弩机不买马 req={} eff={"caifu":-3,"zhengji":2} to="RETURN"
+    [2] 按兵不动 req={} eff={"weiji":-1} to="RETURN"
+R R-7 霸陵尉谢恩 ch=[4,4] dc=
+    [0] 受图，勉励之 req={} eff={"junxin":2,"shengwang":1} to="RETURN"
+    [1] 擢为候长 req={} eff={"zhengji":2,"shengwang":1} to="RETURN"
+    [2] 挥之使去 req={} eff={"weiji":-1,"caixue":1} to="RETURN"
+R R-8 蓝田射虎 ch=[4,4] dc=
+    [0] 入山射杀之 req={} eff={"wuli":3,"shengwang":2,"tupo":-1} to="RETURN"
+    [1] 逐之远遁即可 req={} eff={"moulue":1,"weiji":-2} to="RETURN"
+    [2] 射之，臂伤复发 req={} eff={"tupo":-3,"wuli":1,"shengwang":1} to="RETURN"
+R R-9 羌人旧部来投 ch=[4,5] dc=
+    [0] 收为向导骑 req={} eff={"moulue":2,"junxin":1} to="RETURN"
+    [1] 厚赠遣归 req={} eff={"caifu":-3,"shengwang":2} to="RETURN"
+    [2] 不敢留，拒之塞外 req={} eff={"weiji":-2,"shengwang":-1} to="RETURN"
+R R-10 天子赐弓 ch=[1,3] dc=
+    [0] 悬之中堂，朝夕相对 req={} eff={"shengwang":2,"junxin":2} to="RETURN"
+    [1] 以赐弓射猎演武 req={} eff={"wuli":2,"junxin":1} to="RETURN"
+    [2] 转赠麾下勇士 req={} eff={"junxin":3,"shengwang":1} to="RETURN"
+R R-11 老卒哭于道 ch=[5,5] dc=
+    [0] 下马抚慰之 req={} eff={"junxin":2,"shengwang":1} to="RETURN"
+    [1] 赠金遣其归乡 req={} eff={"caifu":-2,"shengwang":1} to="RETURN"
+    [2] 挥鞭而过，不敢停 req={} eff={"weiji":-2,"shengwang":-2} to="RETURN"
+R R-12 伤臂复发 ch=[3,5] dc=
+    [0] 觅医诊治，舍得花钱 req={} eff={"caifu":-3,"tupo":3} to="RETURN"
+    [1] 以酒镇痛，能忍则忍 req={} eff={"tupo":-2,"weiji":-2} to="RETURN"
+    [2] 强忍不言，照常巡营 req={} eff={"tupo":-1,"weiji":2,"shengwang":1} to="RETURN"
+=== CRISIS_EVENTS ===
+{
+ "plots": [
+  {
+   "id": "C-1",
+   "title": "虏骑大举",
+   "segs": [
+    "烽燧连举——匈奴侦知你在此处，调集左地之骑，大举入寇，指名要会一会\"飞将军\"。",
+    "军吏清点人马：敌我之势，一比五。",
+    "全军的目光都聚在你的中军帐。这一仗，躲是躲不掉了。"
+   ],
+   "options": [
+    {
+     "t": "提兵迎战",
+     "req": {
+      "wuli": 55
+     },
+     "res": "你提兵逆战于塞下。三日，胡骑退去，塞下留下的箭镞装了十车。你巡行战场，靴子踩在血浸的沙上，咯吱作响。",
+     "eff": {
+      "attrs": {
+       "wuli": 2,
+       "weiji": -8,
+       "tupo": -2
+      },
+      "dev": 0
+     },
+     "to": "RETURN"
+    },
+    {
+     "t": "闭壁坚守",
+     "res": "你下令敛兵入塞，深沟高垒。胡骑在壁下游骑三日，骂阵三日，终不得逞，解围去。长安的弹章随后就到：畏敌不出。你把弹章压在了砚台底下。",
+     "eff": {
+      "attrs": {
+       "weiji": -4,
+       "shengwang": -2
+      },
+      "dev": 0
+     },
+     "to": "RETURN"
+    },
+    {
+     "t": "虚张旗鼓，疑兵却敌",
+     "req": {
+      "moulue": 45
+     },
+     "res": "你令各燧白昼举烟、夜间举火，灶数加倍，鼓声彻夜。胡骑侦骑回报：汉军大至。三日后，虏引兵去——你站在塞墙上，看着那道烟尘，擦了把冷汗。",
+     "eff": {
+      "attrs": {
+       "weiji": -8,
+       "moulue": 1
+      },
+      "dev": 0
+     },
+     "to": "RETURN"
+    }
+   ]
+  },
+  {
+   "id": "C-2",
+   "title": "弹章交上",
+   "segs": [
+    "朝中公卿的弹章交了上去：纵军无纪、文书不备、数出塞浪战——条条都指着你。",
+    "誊抄的副本先一步到了你的案头，落款的名字你大多认得。",
+    "弹劾这种东西，一旦开了头，就没有尾。"
+   ],
+   "options": [
+    {
+     "t": "上书自辩",
+     "req": {
+      "caixue": 40
+     },
+     "res": "你亲自作书，逐条回奏：何时战、何地战、斩获几何、亡失几何。书到长安，风波暂息——这一回，是笔替你挡了刀。",
+     "eff": {
+      "attrs": {
+       "weiji": -6,
+       "caixue": 1
+      },
+      "dev": 0
+     },
+     "to": "RETURN"
+    },
+    {
+     "t": "走门路消解",
+     "req": {
+      "quanshi": 20
+     },
+     "res": "你托了朝中故旧，几封私书，几处关节，弹章渐渐没了下文。门路这个东西，你最不屑，也最能救命。",
+     "eff": {
+      "attrs": {
+       "weiji": -8,
+       "caifu": -4
+      },
+      "dev": 0
+     },
+     "to": "RETURN"
+    },
+    {
+     "t": "置之不理",
+     "res": "你把弹章副本投进了火盆。火光照着你的脸，你说：打仗的事，战场上见。长安的笔却不这么想——笔在暗处，一笔一笔地记。",
+     "eff": {
+      "attrs": {
+       "weiji": 6
+      },
+      "dev": 0
+     },
+     "to": "RETURN"
+    }
+   ]
+  },
+  {
+   "id": "C-3",
+   "title": "军吏离心",
+   "segs": [
+    "幕府里新来的长史处处与你作对：你的号令，他要复核；你的赏罚，他要记账。",
+    "底下的军吏分成了两拨，一拨看你的手，一拨看他的笔。",
+    "你忽然明白：这世上能困住将军的，从来不是匈奴——是笔。"
+   ],
+   "options": [
+    {
+     "t": "杀一儆百，夺其符节",
+     "res": "你当众夺了那长史的符节，逐出幕府。军营安静了，安静得能听见笔杆折断的声音。长安的反应很快就会来——你数着日子等。",
+     "eff": {
+      "attrs": {
+       "weiji": -4,
+       "junxin": -3,
+       "shengwang": -2
+      },
+      "dev": 0
+     },
+     "to": "RETURN"
+    },
+    {
+     "t": "推诚置腹，收服其心",
+     "req": {
+      "junxin": 40
+     },
+     "res": "你请他喝酒，把七郡的舆图摊在他面前，一处一处讲给他听：哪里死过人，哪里埋着骨。听完，这个刀笔吏红了眼眶，长揖到地。从此你的幕府里，笔和弓同向。",
+     "eff": {
+      "attrs": {
+       "weiji": -8,
+       "junxin": 2
+      },
+      "dev": 0
+     },
+     "to": "RETURN"
+    },
+    {
+     "t": "听之任之",
+     "res": "你不争。军令从此要过两道手，赏罚要落两本账。你的兵还是你的兵，只是眼睛里的光，暗了一分。",
+     "eff": {
+      "attrs": {
+       "weiji": 5
+      },
+      "dev": 0
+     },
+     "to": "RETURN"
+    }
+   ]
+  }
+ ],
+ "death": {
+  "id": "C-DEATH",
+  "title": "缇骑临门",
+  "segs": [
+   "廷尉的缇骑到了你的门前——不是问话，是收系。罪名是现成的：失期，丧师，纵敌。",
+   "马蹄声砸在青石板上，一条街都空了。",
+   "亲兵撞开门时，你的手已经按在了墙上挂着的弓上。",
+   "你还有最后一次挣扎的机会。"
+  ],
+  "options": [
+   {
+    "t": "散尽家财，赎罪脱身",
+    "req": {
+     "caifu": 30
+    },
+    "res": "万金散去，罪名\"恰好\"查无实据。缇骑收队那日，你坐在空了一半的厅堂里，看着墙上孤零零的弓——钱能赎罪，赎不了心。",
+    "eff": {
+     "attrs": {
+      "caifu": -30,
+      "weiji": -25
+     },
+     "dev": 0
+    },
+    "to": "RETURN"
+   },
+   {
+    "t": "面折廷争，以理自明",
+    "req": {
+     "biancai": 50
+    },
+    "res": "你束髻正冠，随缇骑面见廷尉，把四十年边事一条条摆在堂上。廷尉听完，沉默良久，挥手：\"且回。\"你走出廷尉府，长安的太阳白晃晃的——这一局，是嘴赢了刀。你这样的人，本不该靠嘴活着。",
+    "eff": {
+     "attrs": {
+      "weiji": -15,
+      "junxin": -5
+     },
+     "dev": 0
+    },
+    "to": "RETURN"
+   },
+   {
+    "t": "束手就缚",
+    "res": "你解下弓，整衣而出。缇骑的锁链加在腕上，凉得像蛇。你回头看了一眼门楣——四十年功名，锁链一响，都成了灰。",
+    "eff": {
+     "attrs": {
+      "weiji": 15
+     },
+     "dev": 0
+    },
+    "to": "RETURN"
+   }
+  ]
+ }
+}
+=== ENDINGS ===
+E1 引刀自刭 seal=循史 cuncun=45 nitian=false devMin=undefined devMax=45 ach=["daobi"] variants=yiku
+E2 蓝田归田 seal=苟活 cuncun=100 nitian=false devMin=undefined devMax=undefined ach=[] variants=shoulie
+E3 对簿余生 seal=苟活 cuncun=70 nitian=false devMin=undefined devMax=undefined ach=[] variants=
+E4 迟侯数百户 seal=稳健 cuncun=85 nitian=false devMin=undefined devMax=undefined ach=[] variants=
+E5 护军全身 seal=稳健 cuncun=90 nitian=false devMin=undefined devMax=undefined ach=[] variants=
+E6 封狼居胥 seal=逆天 cuncun=85 nitian=true devMin=46 devMax=undefined ach=["chihou"] variants=
+E7 先登封侯 seal=逆天 cuncun=70 nitian=true devMin=46 devMax=undefined ach=["chihou"] variants=
+E8 难封之殁 seal=败局 cuncun=10 nitian=false devMin=undefined devMax=undefined ach=[] variants=zhanmo/fumo/duibi/baobing/zuzhu/cike
+=== ROUTES === []
+=== ENDING_RULES === []
+=== ACHIEVEMENTS ===
+liangjia 良家子
+wenditan 文帝之叹
+duoqi 昌邑夺旗
+liangyin 梁王之印
+quehu 百骑却胡
+moyu 没羽
+nangui 夺骑南归
+feijiang 飞将军
+baling 故将军
+shiji 东道失期
+daobi 刀笔之吏
+chihou 终得侯封
+nitian 逆天改命
+shiwodai 时不我待
+=== ACTIONS ===
+A LG-ACT-1 晨起习射 type=守成 ch=[0,5] eff={"wuli":3,"caifu":-1,"tupo":1} req={}
+A LG-ACT-2 置酒高会 type=兑换 ch=[0,5] eff={"caifu":-8,"biancai":1,"junxin":1,"quanshi":1,"shengwang":3} req={"caifu":8}
+A LG-ACT-3 入府问安 type=进取 ch=[0,5] eff={"weiji":2,"junxin":3,"biancai":1,"shengwang":-1} req={"minChapter":2}
+A LG-ACT-4 闭门读兵 type=守成 ch=[0,5] eff={"tupo":-1,"weiji":-1,"caixue":2,"moulue":1} req={}
+A LG-ACT-5 散财养士 type=保身 ch=[0,5] eff={"caifu":-8,"weiji":-4,"biancai":1,"shengwang":2} req={"caifu":8}
+A LG-ACT-6 称病蛰伏 type=保身 ch=[0,5] eff={"tupo":1,"weiji":-5,"junxin":-2,"quanshi":-3} req={"minChapter":2}
+A LG-ACT-7 陇上较射 type=守成 ch=[0,0] eff={"wuli":2,"shengwang":1,"weiji":1} req={}
+A LG-ACT-8 贩马于市 type=兑换 ch=[0,0] eff={"shengwang":-2,"caifu":3} req={}
+A LG-ACT-9 代书糊口 type=兑换 ch=[0,0] eff={"caifu":3,"caixue":1,"shengwang":-2} req={}
+A LG-ACT-10 夜宿破庙 type=保身 ch=[0,0] eff={"tupo":1,"caifu":-2,"weiji":-3} req={"caifu":2}
+A LG-ACT-11 听卒说塞 type=守成 ch=[0,0] eff={"caifu":-1,"caixue":1,"moulue":1} req={}
+A LG-ACT-12 负薪练力 type=守成 ch=[0,0] eff={"tupo":2,"caifu":1} req={}
+A LG-ACT-13 里正索赋 type=抉择 ch=[0,0] eff=undefined req={} CHOICE={"segs":["里正拍着门催算赋：\"良家子？良家子也得交钱！\"缸里的米只够三日——这间屋子，交不出钱，只交得出人。你摸着墙上父亲留下的旧弓，弓弦已经起了毛。"],"options":[{"t":"卖弓完赋","res":"你解弓换钱。夜里躺在草铺上，手边没了那张弓，总觉得缺了什么——缺的是握弓的那口气。","eff":{"dev":0,"attrs":{"weiji":-2,"caifu":-3,"wuli":-1}}},{"t":"举债应之","res":"你向邻人举债完赋，听了一夜算盘声。欠债的日子也得过——过日子的人不怕债，怕的是没有路。","eff":{"dev":0,"attrs":{"shengwang":-1,"caifu":-2}}},{"t":"应募入伍，以军功抵赋","res":"你指着墙上贴的募兵榜：\"我入伍。\"里正愣了愣，算盘拨不下去了。从军的诏书上有句话：军功可以抵赋——你把命押了上去，换一个不用低头的活法。","eff":{"dev":0,"attrs":{"tupo":-1,"weiji":1,"wuli":1}}}]}
+A LG-ACT-14 占签问运 type=抉择 ch=[0,0] eff=undefined req={} CHOICE={"segs":["城北的旧祠，签筒被几代人摸得发亮。你跪下去，摇出一支签。庙祝眯着眼看了半天：\"此签……前程远大，封赏艰难。\"你问怎么解，他摇头：\"签是好签，只是来得慢。\""],"options":[{"t":"信签，坦然受之","res":"你谢了庙祝，把签文收进怀里。慢就慢吧——箭射出去，本就要飞一段路。","eff":{"dev":0,"attrs":{"weiji":-2},"zg":-3}},{"t":"掷签于地：我命由我","res":"你掷签于地：\"我命由我！\"庙祝吓得直摆手。你跨出祠门，北风正烈——不信命的人，从此要跟命打一辈子。","eff":{"dev":3,"attrs":{"weiji":2,"shengwang":1},"zg":-5}},{"t":"再问一次","res":"你又摇了一次，签文竟分毫未改。庙祝的脸色变了：\"公子，命数这个东西，问两遍就是不敬了。\"你默默添了香火钱，走出祠门，雪落在肩上。","eff":{"dev":0,"attrs":{"caifu":-1,"weiji":-1},"zg":3}}]}
+A LG-ACT-15 磨箭待旦 type=保身 ch=[0,0] eff={"weiji":-2,"wuli":1} req={}
+A LG-ACT-16 请缨从戎 type=进取 ch=[0,0] eff={"weiji":2,"wuli":1,"shengwang":2} req={}
+A LG-ACT-17 巡壁观敌 type=守成 ch=[1,1] eff={"moulue":2,"caixue":1} req={}
+A LG-ACT-18 抚问伤卒 type=保身 ch=[1,1] eff={"tupo":-1,"junxin":2,"shengwang":1,"caifu":-1} req={}
+A LG-ACT-19 犒赏士卒 type=兑换 ch=[1,1] eff={"caifu":-4,"junxin":2,"shengwang":2} req={"caifu":4}
+A LG-ACT-20 夜练登城 type=守成 ch=[1,1] eff={"wuli":2,"tupo":1,"weiji":1} req={}
+A LG-ACT-21 押运粮道 type=进取 ch=[1,1] eff={"zhengji":2,"weiji":-1,"tupo":-1,"junxin":1} req={}
+A LG-ACT-22 密察敌粮 type=保身 ch=[1,1] eff={"moulue":2,"weiji":-2,"tupo":-1} req={}
+A LG-ACT-23 梁王赐酒 type=抉择 ch=[1,1] eff=undefined req={} CHOICE={"segs":["梁王的使者到营，捧来十坛美酒、一匣金帛，口称犒赏有功将士——指名给你。太尉的中军就在三十里外。使者的笑容滴水不漏，眼睛却在数你营里的旗帜。"],"options":[{"t":"受酒谢恩，金帛转呈太尉","res":"酒你受了，分给麾下；金帛你原封送进了太尉的中军。使者回去复命，梁王笑了，太尉也笑了——只是两种笑，不是一种意思。","eff":{"dev":0,"attrs":{"junxin":3,"shengwang":1,"weiji":1}}},{"t":"尽数收下，来者不拒","res":"你全收了。酒当晚分尽，金帛入了私囊。痛快是痛快，只是从此营里多了几双若有若无看你的眼睛。","eff":{"dev":3,"attrs":{"caifu":5,"junxin":-3,"weiji":2}}},{"t":"原样璧还","res":"你把酒与金帛原样璧还，只说：军中有制。使者的笑僵在脸上。梁王府从此记住了你这个不识抬举的都尉——太尉的中军也记住了。","eff":{"dev":0,"attrs":{"shengwang":-1,"weiji":-1,"junxin":2}}}]}
+A LG-ACT-24 功簿之问 type=抉择 ch=[1,1] eff=undefined req={} CHOICE={"segs":["昌邑之战的功簿正在缮写。军吏来问你：城头那面纛旗，先登的名录怎么记？同登的还有个屯长，家境赤贫，妻儿在乡里等着军功换赏。你的功劳已经够多了，他的功劳只有这一笔。"],"options":[{"t":"如实记：我先登","res":"功簿如实写下你的名字。屯长来谢你——谢的是你在战报里提了他\"同登\"二字。首功是你让不出去的，但你让出了一句实话。","eff":{"dev":0,"attrs":{"shengwang":2,"zhengji":1}}},{"t":"让功于屯长","res":"你把先登让给了他。军吏的笔悬了半天：\"都尉，这……\"你说：\"写。\"屯长捧着功簿给你磕头，你扶他起来，什么都没说。你的功劳簿上少了一笔，心里多了一块压舱石。","eff":{"dev":3,"attrs":{"shengwang":-2,"junxin":4,"weiji":-1}}},{"t":"二人并记，平分其功","res":"你让军吏把二人并记。赏下来各半。屯长欢天喜地，你也落了个厚道名声——只是后来评核首功时，\"并记\"两个字，总是不如\"独登\"值钱。","eff":{"dev":0,"attrs":{"junxin":2,"shengwang":1}}}]}
+A LG-ACT-25 先登演阵 type=进取 ch=[1,1] eff={"wuli":2,"shengwang":2,"weiji":2} req={}
+A LG-ACT-26 鬻鞍充饷 type=兑换 ch=[1,1] eff={"shengwang":-1,"caifu":3,"junxin":2} req={}
+A LG-ACT-27 教射于军 type=守成 ch=[2,2] eff={"wuli":2,"junxin":1,"zhengji":1} req={}
+A LG-ACT-28 缮修烽燧 type=进取 ch=[2,2] eff={"zhengji":2,"quanshi":1,"weiji":2} req={}
+A LG-ACT-29 省约文书 type=保身 ch=[2,2] eff={"weiji":-3,"junxin":1,"zhengji":-1} req={}
+A LG-ACT-30 亲巡斥候 type=守成 ch=[2,2] eff={"moulue":1,"caixue":1,"tupo":-1,"weiji":-1} req={}
+A LG-ACT-31 与卒同饮 type=保身 ch=[2,2] eff={"caifu":-3,"junxin":3} req={"caifu":3}
+A LG-ACT-32 出塞巡猎 type=兑换 ch=[2,2] eff={"caifu":-3,"wuli":2,"moulue":1} req={"caifu":3}
+A LG-ACT-33 市马实厩 type=兑换 ch=[2,2] eff={"caifu":-5,"wuli":2,"quanshi":1} req={"caifu":5}
+A LG-ACT-34 胡骑诱战 type=抉择 ch=[2,2] eff=undefined req={} CHOICE={"segs":["一小队匈奴骑兵在塞下骂阵，指名道姓骂你——怯了，老了，不敢出塞了。军中少壮气得发抖，纷纷请战。你望着那几十个游骑：太整齐了，整齐得像一支钓钩上的饵。"],"options":[{"t":"挥军出击，迎战立威","res":"你率三百骑出塞，胡骑且战且走——果然有伏。你早备了两翼，反将一军，斩首三十还。骂阵的人不敢再骂了，可你夜里想：他们诱的不是战，是你的怒。","eff":{"dev":3,"attrs":{"wuli":2,"shengwang":2,"weiji":3}}},{"t":"坚壁不应，识其诈也","res":"你下令：敢言出战者，杖。胡骑骂了三日，自己散了。少壮们憋了一肚子火，你把他们叫到跟前：饵咬了，鱼钩就进嘴了——将军的第一课，是忍住不出手。","eff":{"dev":0,"attrs":{"moulue":2,"weiji":-2,"junxin":-1}}},{"t":"单骑出塞，射其骂者","res":"你一骑出塞，驰至百步之外，一箭射落骂得最凶的那个，拨马而回。胡骑愕然，竟不敢追。塞上欢声雷动——你知道这是匹夫之勇，可有时候，军队就需要看见一次匹夫之勇。","eff":{"dev":3,"attrs":{"wuli":3,"shengwang":2,"weiji":2}}}]}
+A LG-ACT-35 部曲之争 type=抉择 ch=[2,2] eff=undefined req={} CHOICE={"segs":["东屯和西屯为了一片冬草场打起来了，伤了七个。按军律，械斗者笞；可东屯的草场去年被胡骑烧过，西屯是刚补进来的新兵。军吏等你发落，两屯的人都跪在校场边上。"],"options":[{"t":"依律各笞二十","res":"刑条一宣，各笞二十。两屯都低着头，谁都不服谁。律是平了，气没平——你夜里巡营，听见两边营房各自压着嗓子的骂声。","eff":{"dev":0,"attrs":{"zhengji":1,"junxin":-2}}},{"t":"重划草场，不究械斗","res":"你重划了草场，烧过的地补双份。械斗的事，你只说了一句：\"胡骑烧的，找胡骑讨。\"两屯的汉子对视一眼，突然都笑了。","eff":{"dev":0,"attrs":{"junxin":3,"zhengji":1}}},{"t":"令其较射定归属","res":"你让两屯各出三人较射，胜者得草场。箭垛前围满了人，喝彩声把怨气冲得干干净净。输的一屯心服口服——在你的军里，道理说不清的事，箭说得清。","eff":{"dev":0,"attrs":{"wuli":1,"junxin":2,"shengwang":1}}}]}
+A LG-ACT-36 憩于水草 type=保身 ch=[2,2] eff={"tupo":2,"weiji":-2} req={}
+A LG-ACT-37 较射励士 type=守成 ch=[2,2] eff={"wuli":1,"junxin":2,"shengwang":1,"caifu":-2} req={}
+A LG-ACT-38 马邑勘伏 type=守成 ch=[3,3] eff={"moulue":2,"caixue":1} req={}
+A LG-ACT-39 约束部曲 type=守成 ch=[3,3] eff={"quanshi":2,"weiji":-1,"junxin":-1} req={}
+A LG-ACT-40 探马远哨 type=守成 ch=[3,3] eff={"moulue":2,"tupo":-1,"caifu":-1} req={}
+A LG-ACT-41 厚赏斥候 type=兑换 ch=[3,3] eff={"caifu":-4,"moulue":2,"weiji":-2} req={"caifu":4}
+A LG-ACT-42 变卖甲马 type=兑换 ch=[3,3] eff={"shengwang":-2,"caifu":3} req={}
+A LG-ACT-43 书问旧部 type=保身 ch=[3,3] eff={"junxin":2,"weiji":-2} req={}
+A LG-ACT-44 杜门思过 type=保身 ch=[3,3] eff={"tupo":1,"weiji":-3,"shengwang":-2} req={}
+A LG-ACT-45 蓝田射圃 type=保身 ch=[3,3] eff={"tupo":1,"weiji":-2,"caifu":1} req={}
+A LG-ACT-46 狱吏索贿 type=抉择 ch=[3,3] eff=undefined req={} CHOICE={"segs":["廷尉府的狱吏揣着手找上门，话里话外都是意思：赎罪的钱，多有多赎，少有少赎，全看\"打点\"。你看着他指尖搓动的动作——这个动作，比匈奴的刀还叫你恶心。"],"options":[{"t":"照数打点","res":"钱递过去，狱吏的笑容立刻厚了三分。赎金\"恰好\"降了一成。你出门时，阳光很好，你的手却想洗。","eff":{"dev":0,"attrs":{"caifu":-5,"weiji":-3}}},{"t":"分文不与","res":"你说：依律，该多少是多少。狱吏冷笑而去。赎金一分没少，你的脊梁却直了一分——穷可以，弯不行。","eff":{"dev":0,"attrs":{"weiji":2,"shengwang":1}}},{"t":"记其名姓，他日再算","res":"你笑着应承，把他送出门，回头把他的名字写在了门后。狱吏的贪，是朝廷的病——你治不好这病，但至少记住了病在哪里。","eff":{"dev":3,"attrs":{"caixue":1,"weiji":1}}}]}
+A LG-ACT-47 旧部来投 type=抉择 ch=[3,3] eff=undefined req={} CHOICE={"segs":["十几个雁门之役的旧卒寻到了蓝田，个个风尘满面。败军之后，他们也被夺了爵，有的连田都丢了。为首的汉子红着眼眶：\"将军，不怪你。可我们……没地方去了。\""],"options":[{"t":"收留庄上，同耕同食","res":"你把他们留在了庄上。田不多，十几张嘴分着种；肉不多，一锅羹分着喝。夜里他们睡在仓房，鼾声此起彼伏——像一支永远不会解散的军队。","eff":{"dev":0,"attrs":{"caifu":-3,"junxin":3,"shengwang":1}}},{"t":"资助盘缠，各自营生","res":"你给他们每人分了盘缠，指了几条活路。他们磕了头，散了。你站在庄门口看他们走远——乱世里，能替旧部做的，也就这么多了。","eff":{"dev":0,"attrs":{"caifu":-2,"shengwang":1}}},{"t":"闭门不见","res":"你没开门。他们在门外坐了一天一夜，走了。你隔着门听完了他们所有的动静——从此你庄上的夜，比别人的长。","eff":{"dev":3,"attrs":{"weiji":-1,"junxin":-3,"shengwang":-2}}}]}
+A LG-ACT-48 密结豪杰 type=进取 ch=[3,3] eff={"quanshi":2,"shengwang":1,"weiji":3} req={}
+A LG-ACT-49 修塞实边 type=进取 ch=[4,4] eff={"zhengji":3,"weiji":2,"caifu":-1} req={}
+A LG-ACT-50 教民骑射 type=守成 ch=[4,4] eff={"wuli":1,"zhengji":2,"junxin":1} req={}
+A LG-ACT-51 屯田劝农 type=守成 ch=[4,4] eff={"zhengji":2,"caifu":1,"junxin":1} req={}
+A LG-ACT-52 夜巡烽燧 type=保身 ch=[4,4] eff={"wuli":1,"weiji":-2,"tupo":-1} req={}
+A LG-ACT-53 整饬幕府 type=保身 ch=[4,4] eff={"weiji":-3,"zhengji":1,"caixue":1} req={}
+A LG-ACT-54 南山驱虎 type=兑换 ch=[4,4] eff={"caifu":-2,"wuli":2,"shengwang":2,"tupo":-1} req={"caifu":2}
+A LG-ACT-55 购马充军 type=兑换 ch=[4,4] eff={"caifu":-6,"wuli":2,"quanshi":1} req={"caifu":6}
+A LG-ACT-56 醉尉之仆 type=抉择 ch=[4,4] eff=undefined req={} CHOICE={"segs":["深夜，霸陵尉的老父和妻子跪在你门前，捧着家里全部的积蓄。老人磕着头：\"犬子醉后无状，罪该万死——求将军留他一条狗命。\"烛火摇晃，照着老人的白发，也照着你腰间那道旧箭瘢。"],"options":[{"t":"收金，诺其请","res":"你收了金，点头了。老人千恩万谢地去了。你捏着那袋金子，忽然觉得它比昌邑的纛旗还沉——原来有些气，是可以称斤论两卖掉的。","eff":{"dev":0,"attrs":{"caifu":5,"shengwang":-2,"weiji":-1}}},{"t":"却金，诺其请","res":"你把金子推了回去，只说：\"回去吧，我不杀他。\"老两口哭作一团。你关上门的瞬间，胸口那团堵了三年的东西，忽然松了一线。","eff":{"dev":3,"attrs":{"weiji":-3,"shengwang":2,"junxin":1},"zg":-3}},{"t":"闭门，不置一词","res":"你没开门。哭声在门外响了半夜，散了。你坐在黑暗里，一遍一遍地擦弓——你还没想好要不要杀他，你只是还没想好。","eff":{"dev":0,"attrs":{"weiji":1}}}]}
+A LG-ACT-57 望气再访 type=抉择 ch=[4,4] eff=undefined req={} CHOICE={"segs":["望气者王朔去而复返，进门盯着你的脸看了很久：\"将军的气色，与去岁不同了。\"你问哪里不同。他说：\"去岁是困龙之厄，今岁——是龙问苍天。\"他顿了顿：\"苍天答不答，在下看不出。\""],"options":[{"t":"问：如何可使苍天答？","res":"王朔说：\"命不可改，势可借。将军欲封，须借一场天大的势——只是借势者，九死一生。\"你送他到门口，塞上夜空无云，星子亮得扎眼。","eff":{"dev":3,"attrs":{"caixue":2},"zg":-3}},{"t":"笑而不答","res":"你笑了，没接话，请他喝了三杯酒。王朔走时叹了口气：\"将军的笑，比去岁苦了。\"你望着他的背影——苦不苦，都是自己的。","eff":{"dev":0,"attrs":{"weiji":-2,"caifu":-1}}},{"t":"责其妄言，逐之","res":"你把酒杯一顿：\"我李广的命，在弓上，不在天上！\"王朔拱手而退。你在庭中站了很久——话说得硬，可那句\"龙问苍天\"，半夜又爬回了你的枕头底下。","eff":{"dev":0,"attrs":{"weiji":2,"shengwang":1},"zg":3}}]}
+A LG-ACT-58 静养伤臂 type=保身 ch=[4,4] eff={"tupo":2,"weiji":-2} req={}
+A LG-ACT-59 预筹水草 type=守成 ch=[5,5] eff={"moulue":2,"caifu":-1} req={}
+A LG-ACT-60 犒励老卒 type=兑换 ch=[5,5] eff={"caifu":-4,"junxin":3} req={"caifu":4}
+A LG-ACT-61 密结军吏 type=保身 ch=[5,5] eff={"weiji":-3,"quanshi":1,"caifu":-2} req={}
+A LG-ACT-62 演阵于幕 type=守成 ch=[5,5] eff={"wuli":2,"tupo":-1} req={}
+A LG-ACT-63 焚书灭迹 type=保身 ch=[5,5] eff={"shengwang":-3,"weiji":-3} req={}
+A LG-ACT-64 秣马厉兵 type=进取 ch=[5,5] eff={"wuli":2,"quanshi":1,"weiji":1} req={}
+A LG-ACT-65 请托同列 type=兑换 ch=[5,5] eff={"caifu":-5,"quanshi":2,"junxin":1} req={"caifu":5}
+A LG-ACT-66 长史催簿 type=抉择 ch=[5,5] eff=undefined req={} CHOICE={"segs":["大将军幕府的长史第三次遣人来催：问失道之状，急。来使皮笑肉不笑：\"将军，簿总是要对的——早对晚对，早晚得对。\"帐外，你的将士们按刀而立，眼睛里全是火。"],"options":[{"t":"即往对簿，不令左右代","res":"你起身就走。来使愣了：原以为还要再磨一磨。你在心里说：我李广一辈子没躲过箭，还躲你一支笔？只是走出帐门时，你的手在袖中攥成了拳。","eff":{"dev":0,"attrs":{"weiji":-2,"shengwang":1}}},{"t":"称病拖延","res":"你托病不见。来使在帐外等了两个时辰，悻悻而去。拖得了一时，拖不了一世——你心里清楚，只是此刻，你想多待在自己人中间一天，哪怕一天。","eff":{"dev":0,"attrs":{"weiji":3,"junxin":1}}},{"t":"叱回来使","res":"你把来使叱了出去：\"要拿李广，叫大将军自己来！\"帐外将士轰然叫好。叫好的声音还没落，你就知道——这句话，今夜就会出现在长史的簿上。","eff":{"dev":3,"attrs":{"weiji":5,"shengwang":2,"junxin":2}}}]}
+A LG-ACT-67 胡马向导 type=抉择 ch=[5,5] eff=undefined req={} CHOICE={"segs":["一个降汉多年的胡人献上一匹好马，说他世居东水草之地，愿为大军向导，不要赏钱，只求战后给他的部曲一条活路。他的眼睛很亮，亮得让你想起雁门那个骑好马的胡儿。"],"options":[{"t":"收马留人，令其向导","res":"你收下马，留下人，让他绘了东道水草图。图绘得极细，连哪眼泉水咸、哪眼泉水淡都注了。你把图收进怀里——五十年的仗教会你：敌人的土地上，要信认得路的人。","eff":{"dev":0,"attrs":{"moulue":2,"weiji":-2},"flags":["xiangdao"]}},{"t":"收马，不用其人","res":"马你收了，人你没敢用。胡人深深看了你一眼，走了。夜里你盯着舆图想：疑人不用，可东道茫茫，你又能用谁呢？","eff":{"dev":0,"attrs":{"weiji":2,"caifu":1}}},{"t":"马与人俱不受","res":"你连马带人一起谢绝了。中军法度：私通降虏者案验。规矩是保住了，可你望着大漠的方向，心里忽然空了一块——那条路上，从此少了一双认得泉水的眼睛。","eff":{"dev":0,"attrs":{"weiji":-2,"moulue":-1}}}]}
+A LG-ACT-68 亲训死士 type=进取 ch=[5,5] eff={"wuli":2,"shengwang":1,"weiji":3,"tupo":-1} req={}
+=== POOLS ===
+tupo init=45 pool=12 init+pool=57
+wuli init=50 pool=37 init+pool=87
+caixue init=25 pool=11 init+pool=36
+moulue init=30 pool=20 init+pool=50
+caifu init=20 pool=26 init+pool=46
+shengwang init=15 pool=37 init+pool=52
+quanshi init=5 pool=12 init+pool=17
+zhengji init=0 pool=16 init+pool=16
+junxin init=12 pool=49 init+pool=61
+weiji init=10 pool=46 init+pool=56
+biancai init=20 pool=3 init+pool=23
+=== BIANCAI CARDS ===
+LG-ACT-2 置酒高会 {"caifu":-8,"biancai":1,"junxin":1,"quanshi":1,"shengwang":3}
+LG-ACT-3 入府问安 {"weiji":2,"junxin":3,"biancai":1,"shengwang":-1}
+LG-ACT-5 散财养士 {"caifu":-8,"weiji":-4,"biancai":1,"shengwang":2}
+=== biacai in events ===
+c0 0-2 叩问：何时方是臣之时？ {"attrs":{"biancai":2,"caixue":2,"junxin":-2},"dev":5,"zg":5}
+c0 0-3 结交同僚，广通声气 {"attrs":{"biancai":2,"quanshi":2,"caifu":-2},"dev":0}
+c2 2-1 上表自陈，请留上谷 {"attrs":{"junxin":3,"shengwang":2},"dev":3}
+c4 4-4 遣使催博望侯，并力而战 {"attrs":{"biancai":2,"moulue":2,"shengwang":2},"dev":3}

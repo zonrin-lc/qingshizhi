@@ -39,14 +39,14 @@ const DRIVER = `(async () => {
   }
   if (g.phase !== 'ending') return { ok: false, why: '6000 步内没走到结局', phase: g.phase, steps };
 
-  // 结局弹框内容是异步落定的(相位切来时上一相位 DOM 可能还在),等总分行出现再采样
-  for (let i = 0; i < 40 && !q('.score--total'); i++) await sleep(100);
+  // 结局弹框内容是异步落定的(相位切来时上一相位 DOM 可能还在),等结局名出现再采样
+  for (let i = 0; i < 40 && !q('.galdetail .overlay__title'); i++) await sleep(100);
 
-  // 结局弹框 DOM(2026-10-20 拍板复用图鉴详情弹框):印鉴 + 头部总分/评级 + 累计达成 + 返回主页
+  // 结局弹框 DOM(2026-10-20 拍板复用图鉴详情弹框;2026-10-26 去掉评级与总分):
+  // 印鉴图 + 结局名 + 累计达成 + 返回主页,不再渲染评级文字与分值
   const dom = {
-    seal: !!q('.seal--big'),
+    grade: !!q('.seal--big'),
     scores: qa('.score').length,
-    total: !!q('.score--total'),
     back: qa('.overlay .btn--primary').map(b => b.textContent.trim()),
   };
 
@@ -81,9 +81,9 @@ withPage(async ({ evaluate, consoleErrors }) => {
 
   const ok = report('结局页', [
     ['整局走到 ending 相位', out.ok === true],
-    ['评等印鉴渲染', out.dom?.seal === true],
-    // 2026-10-20 拍板:四维评分行并入头部总分/评级,不再单列
-    ['总分行 + 评等印鉴(复用图鉴详情弹框)', (out.dom?.scores ?? 0) >= 1 && out.dom?.total === true && out.dom?.seal === true],
+    ['不再渲染十级评级(2026-10-26 拍板)', out.dom?.grade === false],
+    // 2026-10-26 拍板:评级与总分都不再展示
+    ['不再展示总分/评分行', (out.dom?.scores ?? 0) === 0],
     ['提供「返 回 主 页」', (out.dom?.back ?? []).some((t) => t.includes('返'))],
     ['结局后自动档已清', out.autoCleared === true],
     ['跨局收藏已写回(col_v1)', !!out.col && Array.isArray(out.col.gloss) && Array.isArray(out.col.ach)],

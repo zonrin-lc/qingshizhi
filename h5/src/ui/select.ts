@@ -17,8 +17,9 @@ import type { DiffKey, ScenarioData } from '../../types/scenario';
 import { loadScenario, prefetch, SCENARIOS, DIFFICULTIES, type ScenarioEntry } from '../data/scenarios';
 import { lockReason } from '../game/collection';
 import { nextFrame } from '../game/raf';
-import { backBtn, brandLogo, el, lbl, toast, vText } from './kit';
+import { backBtn, brandLogo, btn, closeDialog, el, lbl, openDialog, toast, vText } from './kit';
 import { sfx } from '../game/sfx';
+import { adPointEnabled, getLastAdError, getLastAdOutcome, showRewardedAd } from '../game/ads';
 import { renderTeaser } from './teaser';
 import { createWheel, type WheelHandle } from './wheel';
 
@@ -36,14 +37,19 @@ import coverHanxin from '../assets/cover/hanxin.webp';
 import coverXiangyu from '../assets/cover/xiangyu.webp';
 import coverChensheng from '../assets/cover/chensheng.webp';
 
-/** 与 Lua home.lua 的 DYNASTIES 一致:只有秦已开卷 */
+/** 与 Lua home.lua 的 DYNASTIES 一致;秦五本、汉七本(2026-10-25 开卷) */
 const DYNASTIES = [
   { name: '秦', era: '前 221 — 前 207', hasData: true },
-  { name: '汉', era: '前 202 — 220', hasData: false },
+  { name: '汉', era: '前 202 — 220', hasData: true },
   { name: '唐', era: '618 — 907', hasData: false },
   { name: '宋', era: '960 — 1279', hasData: false },
   { name: '明', era: '1368 — 1644', hasData: false },
 ];
+
+/** 朝代名下的剧本桶(meta.dynasty 缺省视为秦,与 2026-10-25 前的存量数据口径一致) */
+function scenOfDynasty(dyn: string): ScenarioEntry[] {
+  return SCENARIOS.filter((s) => (s.dynasty ?? '秦') === dyn);
+}
 
 const ARCH: Record<string, string> = {
   秦: archQin, 汉: archHan, 唐: archTang, 宋: archSong, 明: archMing,
@@ -63,6 +69,42 @@ const DIFF_NAMES: Record<DiffKey, string> = {
   normal: '普通',
   hardcore: '硬核',
 };
+
+/* ---------- 提前开卷(2026-10-25 激励视频,点位6) ---------- */
+/** 借卷记录:localStorage「qingshi.borrow.v1」= { [scenKey]: 'YYYY-MM-DD'(借出的自然日) } */
+const BORROW_KEY = 'qingshi.borrow.v1';
+
+function readBorrows(): Record<string, string> {
+  try {
+    const raw = localStorage.getItem(BORROW_KEY);
+    if (!raw) return {};
+    const v: unknown = JSON.parse(raw);
+    if (!v || typeof v !== 'object' || Array.isArray(v)) return {};
+    const out: Record<string, string> = {};
+    for (const [k, d] of Object.entries(v)) if (typeof d === 'string') out[k] = d;
+    return out;
+  } catch { return {}; }
+}
+
+/** 今天本地日期串(YYYY-MM-DD):当日同剧本只放一次 */
+function todayStr(): string {
+  const d = new Date();
+  const mm = String(d.getMonth() + 1).padStart(2, '0');
+  const dd = String(d.getDate()).padStart(2, '0');
+  return `${d.getFullYear()}-${mm}-${dd}`;
+}
+
+function borrowedToday(scenKey: string): boolean {
+  return readBorrows()[scenKey] === todayStr();
+}
+
+function markBorrowed(scenKey: string): void {
+  try {
+    const all = readBorrows();
+    all[scenKey] = todayStr();
+    localStorage.setItem(BORROW_KEY, JSON.stringify(all));
+  } catch { /* 存不进去不拦入局 */ }
+}
 
 export interface SelectResult {
   scenario: ScenarioEntry;
@@ -118,6 +160,55 @@ export function renderSelectPage(
       enterBtn.classList.toggle('is-loading', on);
     }
     if (enterLblEl) enterLblEl.textContent = on ? '正在展卷…' : '开始';
+  };
+
+  /**
+   * 提前开卷弹窗(2026-10-25 激励视频,点位6):未解锁剧本点「开始」时弹出。
+   * 主按钮「观 碟 借 卷」:看完广告 → 记当日借卷 → 原样放行入局;
+   * 没播出来(noshow)恢复按钮可重试并 toast 透出原因;中途关闭(early)按放弃。
+   * 与 menu.ts 退出确认同口径:深色蒙版 + panel-scroll--summary + openDialog 无障碍。
+   */
+  const showBorrowOffer = (reason: string): void => {
+    sfx.play('dialog');
+    const scenKey = curKey;
+    const ov = el('div', 'overlay overlay--dim');
+    const box = el('div', 'overlay__box overlay__box--scroll panel-scroll--summary');
+    box.append(
+      lbl('借 卷 一 观', 'overlay__title u-kai u-strong'),
+      lbl(reason, 'overlay__body'),
+      lbl('史馆通融：观一碟往事，可借卷入局一游。今日此卷只借一次，不留永久开卷。', 'overlay__body'));
+    const row = el('div', 'overlay__row');
+    const yes = btn('观 碟 借 卷', { variant: 'primary' }) as HTMLButtonElement;
+    const no = btn('作 罢', { variant: 'ghost' });
+    yes.addEventListener('click', () => {
+      yes.disabled = true;
+      yes.textContent = '观碟中…';
+      void showRewardedAd('unlock').then((ok) => {
+        if (!ov.isConnected) return;
+        if (ok) {
+          markBorrowed(scenKey);
+          closeDialog(ov);
+          sfx.play('enter');
+          const s = SCENARIOS.find((x) => x.key === scenKey);
+          if (s) onEnter({ scenario: s, diff: curDiff });
+          return;
+        }
+        if (getLastAdOutcome() === 'noshow') {
+          yes.disabled = false;
+          yes.textContent = '观 碟 借 卷';
+          toast(root, `碟片未能播映(${getLastAdError() || '请稍后再试'}),可再试一次`);
+          return;
+        }
+        // early:玩家中途合上碟片,按放弃处理
+        closeDialog(ov);
+      });
+    });
+    no.addEventListener('click', () => closeDialog(ov));
+    row.append(yes, no);
+    box.append(row);
+    ov.append(box);
+    root.append(ov);
+    openDialog(ov, box, { focus: yes, onClose: () => closeDialog(ov) });
   };
 
   // ---------- 顶栏:左返回(罗盘,挂 .select 根,脱出 seltop 流)| 右标题 ----------
@@ -225,7 +316,7 @@ export function renderSelectPage(
     allHintEl = null;
     const cur = DYNASTIES[dynIdx]!;
 
-    // 未开卷朝代(汉/唐/宋/明):整列换成朝代预告页(2026-10-16 拍板,见 ui/teaser.ts),
+    // 未开卷朝代(唐/宋/明):整列换成朝代预告页(2026-10-16 拍板,见 ui/teaser.ts),
     // 剧本卡条与难度/入局横排条一律不渲染。
     if (!cur.hasData) {
       const teaser = renderTeaser(cur.name);
@@ -236,7 +327,7 @@ export function renderSelectPage(
     const scenGroup = el('div', 'selscen');
     const stage = el('div', 'selstage');
 
-    for (const s of SCENARIOS) {
+    for (const s of scenOfDynasty(cur.name)) {
       const card = scenCard(s);
       cardEls.push({ s, card });
       stage.append(card);
@@ -282,7 +373,18 @@ export function renderSelectPage(
       if (entering) return;
       // 开放限制(2026-10-20 拍板):点「开始」入局时校验,未解锁弹 toast 拦下
       const reason = lockReason(curKey);
-      if (reason) { sfx.play('fail'); toast(root, reason, true); return; }
+      if (reason) {
+        // 提前开卷(2026-10-25 激励视频,点位6):未解锁剧本可「借卷一观」,
+        // 看完广告放行开局一次,当日同剧本只放一次,不永久解锁;
+        // 广告入口关闭或今日已借过时维持原 toast,与接入前逐位一致。
+        if (adPointEnabled('unlock') && !borrowedToday(curKey)) {
+          showBorrowOffer(reason);
+          return;
+        }
+        sfx.play('fail');
+        toast(root, reason, true);
+        return;
+      }
       sfx.play('enter');
       const s = SCENARIOS.find((x) => x.key === curKey);
       if (s) onEnter({ scenario: s, diff: curDiff });
@@ -309,6 +411,15 @@ export function renderSelectPage(
     arch: ARCH,
     onChange(i) {
       dynIdx = i;
+      // 换朝代后选中项要落到本桶第一本,否则 curKey 还指着别朝的剧本,
+      // 「开始」会拿错剧本入局
+      const bucket = scenOfDynasty(DYNASTIES[dynIdx]!.name);
+      if (bucket.length && !bucket.some((s) => s.key === curKey)) {
+        curKey = bucket[0]!.key;
+        curDiffTab = null;
+        prefetch(curKey);
+        void syncDiff();
+      }
       buildRight();
       // 朝代切换:右栏淡入(类删了再加,动画才重播;与中心盘 is-swap 同手法)
       right.classList.remove('is-swap');
@@ -341,6 +452,13 @@ export function renderSelectPage(
       curKey = key;
       curDiff = d;
       curDiffTab = null;
+      // 跨朝代的直达(如从存档页恢复汉本):罗盘先转到对应朝代,再建右栏
+      const meta = SCENARIOS.find((s) => s.key === key);
+      const di = DYNASTIES.findIndex((x) => x.name === (meta?.dynasty ?? '秦'));
+      if (di >= 0 && di !== dynIdx) {
+        dynIdx = di;
+        wheel?.select(di);
+      }
       prefetch(key);
       buildRight();
       void syncDiff();
