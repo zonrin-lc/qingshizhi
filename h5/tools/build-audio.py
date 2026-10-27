@@ -50,6 +50,8 @@ FILES = [
     ("bgm_xiangyu_vocal.ogg", "xiangyu-vocal"),
     ("bgm_chensheng_inst.ogg", "chensheng-inst"),
     ("bgm_chensheng_vocal.ogg", "chensheng-vocal"),
+    ("bgm_dongfangshuo_inst.ogg", "dongfangshuo-inst"),
+    ("bgm_dongfangshuo_vocal.ogg", "dongfangshuo-vocal"),
 ]
 
 
