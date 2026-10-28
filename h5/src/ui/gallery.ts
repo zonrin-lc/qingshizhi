@@ -26,6 +26,13 @@ import coverJingke from '../assets/cover/jingke.webp';
 import coverHanxin from '../assets/cover/hanxin.webp';
 import coverXiangyu from '../assets/cover/xiangyu.webp';
 import coverChensheng from '../assets/cover/chensheng.webp';
+import coverDongfangshuo from '../assets/cover/dongfangshuo.webp';
+import coverHuatuo from '../assets/cover/huatuo.webp';
+import coverHuoqubing from '../assets/cover/huoqubing.webp';
+import coverLiguang from '../assets/cover/liguang.webp';
+import coverLiuche from '../assets/cover/liuche.webp';
+import coverWangmang from '../assets/cover/wangmang.webp';
+import coverWangzhaojun from '../assets/cover/wangzhaojun.webp';
 
 export interface GalleryPage {
   root: HTMLElement;
@@ -39,6 +46,13 @@ const COVERS: Record<string, string> = {
   hanxin: coverHanxin,
   xiangyu: coverXiangyu,
   chensheng: coverChensheng,
+  dongfangshuo: coverDongfangshuo,
+  huatuo: coverHuatuo,
+  huoqubing: coverHuoqubing,
+  liguang: coverLiguang,
+  liuche: coverLiuche,
+  wangmang: coverWangmang,
+  wangzhaojun: coverWangzhaojun,
 };
 
 interface Entry {

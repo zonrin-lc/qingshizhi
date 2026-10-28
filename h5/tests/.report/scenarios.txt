@@ -1,0 +1,127 @@
+# scenarios
+# 生成时间: 2026-10-28T12:04:19.108Z
+# 说明:控制台只打 ASCII 短标记,本文件是同一份输出的 UTF-8 版本(失败详情看这里)
+
+
+=== 剧本轻量表 ===
+  ok    lisi: JSON 存在
+  ok    lisi: id 一致
+  ok    lisi: name 一致
+  ok    lisi: sub 一致
+  ok    lisi: noSave 一致
+  ok    lisi: chapters 一致
+  ok    lisi: era 一致
+  ok    lisi: protag 一致
+  ok    lisi: endings 一致
+  ok    jingke: JSON 存在
+  ok    jingke: id 一致
+  ok    jingke: name 一致
+  ok    jingke: sub 一致
+  ok    jingke: noSave 一致
+  ok    jingke: chapters 一致
+  ok    jingke: era 一致
+  ok    jingke: protag 一致
+  ok    jingke: endings 一致
+  ok    hanxin: JSON 存在
+  ok    hanxin: id 一致
+  ok    hanxin: name 一致
+  ok    hanxin: sub 一致
+  ok    hanxin: noSave 一致
+  ok    hanxin: chapters 一致
+  ok    hanxin: era 一致
+  ok    hanxin: protag 一致
+  ok    hanxin: endings 一致
+  ok    xiangyu: JSON 存在
+  ok    xiangyu: id 一致
+  ok    xiangyu: name 一致
+  ok    xiangyu: sub 一致
+  ok    xiangyu: noSave 一致
+  ok    xiangyu: chapters 一致
+  ok    xiangyu: era 一致
+  ok    xiangyu: protag 一致
+  ok    xiangyu: endings 一致
+  ok    chensheng: JSON 存在
+  ok    chensheng: id 一致
+  ok    chensheng: name 一致
+  ok    chensheng: sub 一致
+  ok    chensheng: noSave 一致
+  ok    chensheng: chapters 一致
+  ok    chensheng: era 一致
+  ok    chensheng: protag 一致
+  ok    chensheng: endings 一致
+  ok    liuche: JSON 存在
+  ok    liuche: id 一致
+  ok    liuche: name 一致
+  ok    liuche: sub 一致
+  ok    liuche: noSave 一致
+  ok    liuche: chapters 一致
+  ok    liuche: era 一致
+  ok    liuche: protag 一致
+  ok    liuche: endings 一致
+  ok    huoqubing: JSON 存在
+  ok    huoqubing: id 一致
+  ok    huoqubing: name 一致
+  ok    huoqubing: sub 一致
+  ok    huoqubing: noSave 一致
+  ok    huoqubing: chapters 一致
+  ok    huoqubing: era 一致
+  ok    huoqubing: protag 一致
+  ok    huoqubing: endings 一致
+  ok    liguang: JSON 存在
+  ok    liguang: id 一致
+  ok    liguang: name 一致
+  ok    liguang: sub 一致
+  ok    liguang: noSave 一致
+  ok    liguang: chapters 一致
+  ok    liguang: era 一致
+  ok    liguang: protag 一致
+  ok    liguang: endings 一致
+  ok    wangmang: JSON 存在
+  ok    wangmang: id 一致
+  ok    wangmang: name 一致
+  ok    wangmang: sub 一致
+  ok    wangmang: noSave 一致
+  ok    wangmang: chapters 一致
+  ok    wangmang: era 一致
+  ok    wangmang: protag 一致
+  ok    wangmang: endings 一致
+  ok    wangzhaojun: JSON 存在
+  ok    wangzhaojun: id 一致
+  ok    wangzhaojun: name 一致
+  ok    wangzhaojun: sub 一致
+  ok    wangzhaojun: noSave 一致
+  ok    wangzhaojun: chapters 一致
+  ok    wangzhaojun: era 一致
+  ok    wangzhaojun: protag 一致
+  ok    wangzhaojun: endings 一致
+  ok    huatuo: JSON 存在
+  ok    huatuo: id 一致
+  ok    huatuo: name 一致
+  ok    huatuo: sub 一致
+  ok    huatuo: noSave 一致
+  ok    huatuo: chapters 一致
+  ok    huatuo: era 一致
+  ok    huatuo: protag 一致
+  ok    huatuo: endings 一致
+  ok    dongfangshuo: JSON 存在
+  ok    dongfangshuo: id 一致
+  ok    dongfangshuo: name 一致
+  ok    dongfangshuo: sub 一致
+  ok    dongfangshuo: noSave 一致
+  ok    dongfangshuo: chapters 一致
+  ok    dongfangshuo: era 一致
+  ok    dongfangshuo: protag 一致
+  ok    dongfangshuo: endings 一致
+  ok    chensheng: 有轻量表条目
+  ok    dongfangshuo: 有轻量表条目
+  ok    hanxin: 有轻量表条目
+  ok    huatuo: 有轻量表条目
+  ok    huoqubing: 有轻量表条目
+  ok    jingke: 有轻量表条目
+  ok    liguang: 有轻量表条目
+  ok    lisi: 有轻量表条目
+  ok    liuche: 有轻量表条目
+  ok    wangmang: 有轻量表条目
+  ok    wangzhaojun: 有轻量表条目
+  ok    xiangyu: 有轻量表条目
+  ok    120/120 项通过

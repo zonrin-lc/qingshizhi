@@ -1,0 +1,36 @@
+# backtrack
+# 生成时间: 2026-10-28T11:56:18.314Z
+# 说明:控制台只打 ASCII 短标记,本文件是同一份输出的 UTF-8 版本(失败详情看这里)
+
+=== 状态轨迹 ===
+  init         phase=intro  bt=0 coef=1 dev=0 ach=0 attrs={"caifu":40,"caixue":40,"weiji":10} btn="回溯" locked=false aria=null can=true
+  进回合          phase=event  bt=0 coef=1 dev=0 ach=0 attrs={"caifu":40,"caixue":40,"weiji":10} btn="回溯" locked=false aria=null can=true
+  打出变化后        phase=settle bt=0 coef=1 dev=0 ach=0 attrs={"caifu":40,"caixue":47,"weiji":12} btn="回溯" locked=false aria=null can=true
+  解锁成就后        phase=settle bt=0 coef=1 dev=0 ach=1 attrs={"caifu":40,"caixue":47,"weiji":12} btn="回溯" locked=false aria=null can=true
+  确认框          phase=settle bt=0 coef=1 dev=0 ach=1 attrs={"caifu":40,"caixue":47,"weiji":12} btn="回溯" locked=false aria=null can=true
+  确认回溯后        phase=intro  bt=1 coef=0.98 dev=0 ach=1 attrs={"caifu":40,"caixue":40,"weiji":10} btn="回溯" locked=true aria=true can=false
+  二次点击         phase=intro  bt=1 coef=0.98 dev=0 ach=1 attrs={"caifu":40,"caixue":40,"weiji":10} btn="回溯" locked=true aria=true can=false
+
+=== 确认浮层 ===
+  标题: 回溯 ｜ 回到本章开头
+  按钮: 回 溯 / 再 想 想
+
+=== 回溯链路 ===
+  ok    章首回溯钮可用(2026-10-18 起不再显示次数)
+  ok    进回合后仍可回溯
+  ok    前置条件:属性确实被改动过
+  ok    回溯后属性回到章首快照
+  ok    点击后弹出确认浮层
+  ok    确认浮层有两个按钮
+  ok    回溯后回到本章章首
+  ok    回溯计数 +1
+  ok    回溯前探针成就已解锁
+  ok    成就未被重置
+  ok    偏离度未被重置
+  ok    章首显【回溯】代价提示
+  ok    配额用尽后按钮压暗
+  ok    配额用尽后点击无效
+  ok    二次回溯计数仍为 1
+  ok    回溯使 coef 衰减
+  ok    控制台无错误
+  ok    17/17 项通过

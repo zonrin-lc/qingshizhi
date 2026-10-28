@@ -1,0 +1,47 @@
+# audio
+# 生成时间: 2026-10-28T12:01:31.162Z
+# 说明:控制台只打 ASCII 短标记,本文件是同一份输出的 UTF-8 版本(失败详情看这里)
+
+
+=== 构建产物 ===
+  ok    产物齐全(11 首)
+  ok      idle 有 webm
+  ok      lisi-inst 有 webm
+  ok      lisi-vocal 有 webm
+  ok      jingke-inst 有 webm
+  ok      jingke-vocal 有 webm
+  ok      hanxin-inst 有 webm
+  ok      hanxin-vocal 有 webm
+  ok      xiangyu-inst 有 webm
+  ok      xiangyu-vocal 有 webm
+  ok      chensheng-inst 有 webm
+  ok      chensheng-vocal 有 webm
+  ok    只出 webm 单格式(无 m4a 产物)
+  ok    无 0 字节产物
+  ok    产物都在预算内(≤2.25 MiB)
+  ok    入局下载量在预算内(≤1.5 MB)
+  ok    每首纯音乐版都 ≤1.5 MB
+  ok    17/17 项通过
+
+=== 运行时行为 ===
+  ok    入局确实拉了 BGM
+  ok    音频请求全部 200
+  ok    运行时不再请求 m4a(单格式已生效)
+  ok    URL 带构建 hash(glob 的 ?url 生效)
+  ok    MIME 正确(浏览器会真的解码)
+  ok    BGM 拉取集合 ⊆ {idle, inst, vocal}
+  ok    入局拉了当前剧本纯音乐版
+  ok    固定下 webm(不再做格式探测分流)
+  ok    主播放器在播当前剧本纯音乐版
+  ok    主播放器已解码(readyState >= 2)
+  ok    双轨轮播(不开单曲循环)
+  ok    vocal 已在后台预载
+  ok    BGM 音量取自设置(有效区间)
+  ok    回选择页切回 idle 循环
+  FAIL  << 页面进后台 → BGM 暂停  << visibilityState=visible, paused=false
+  ok    回前台 → BGM 自动续播
+  FAIL  15/16 项通过
+
+=== 控制台干净 ===
+  ok    无错误
+  ok    1/1 项通过

@@ -38,6 +38,9 @@ export const CHAR_IMG: Record<string, string> = {
   徐夫人: 'xufuren', 荀卿: 'xunqing', 义帝: 'yidi', 英布: 'yingbu',
   殷通: 'yintong', 张良: 'zhangliang', 周青臣: 'zhouqingchen', 周文: 'zhouwen',
   庄贾: 'zhuangjia',
+  // —— 2026-10-28 扩充:汉朝七本主角 ——
+  东方朔: 'dongfangshuo', 华佗: 'huatuo', 霍去病: 'huoqubing', 李广: 'liguang',
+  刘彻: 'liuche', 王莽: 'wangmang', 王昭君: 'wangzhaojun',
 };
 
 // eager glob:值就是 { default: url },同步取;只把 URL 字符串打进包
