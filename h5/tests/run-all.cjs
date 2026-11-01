@@ -111,10 +111,23 @@ if (stale && stale.lagMin >= 5) {
 const results = [];
 for (const t of tests) {
   console.log(`\n${'='.repeat(72)}\n>>> ${t}\n${'='.repeat(72)}`);
-  const { status } = spawnSync(process.execPath, [path.join(DIR, t)], {
+  let { status } = spawnSync(process.execPath, [path.join(DIR, t)], {
     stdio: 'inherit',
     cwd: path.join(DIR, '..'),
   });
+  if (status !== 0) {
+    // 连跑时的假失败兜底(2026-11-01):批量跑 20+ 个 Chrome 实例,profile 清理与
+    // 端口竞争会让偶发超时堆积,表现为「整批跑挂一批、单跑全绿」(harness.cjs
+    // 末尾的 SIGKILL+等退出+重试删除已缓解但未根除)。失败的套隔一拍原样重试一次,
+    // 重试还挂才计 FAIL —— 真缺陷是稳定复现的,假失败几乎不会连续中两次。
+    console.log(`\n>>> ${t} 首次未过,3s 后原样重试一次(排除批量竞争假失败)…`);
+    spawnSync(process.execPath, ['-e', 'setTimeout(()=>{},3000)'], { stdio: 'ignore' });
+    ({ status } = spawnSync(process.execPath, [path.join(DIR, t)], {
+      stdio: 'inherit',
+      cwd: path.join(DIR, '..'),
+    }));
+    if (status === 0) console.log(`>>> ${t} 重试通过(首次为假失败)`);
+  }
   results.push([t, status === 0]);
 }
 

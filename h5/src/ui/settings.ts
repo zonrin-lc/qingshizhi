@@ -59,6 +59,16 @@ const SPEAKER_SVG = `
 /** 音量 → 图标档位:0 静音 / 1 低 / 2 中 / 3 高 */
 const markOf = (v: number): number => (v <= 0 ? 0 : v < 40 ? 1 : v < 75 ? 2 : 3);
 
+/* 滑杆位置(0-100) ↔ 增益(0-1)的映射(2026-11-01 改):
+ * 感知响度是对数刻度的,滑杆若直接线性映射增益(v/100),大部分可感变化
+ * 会挤在行程底部五分之一,上半段几乎听不出差别。取平方曲线:
+ * 存增益 = (位置/100)²,读位置 = √(增益)×100 —— 全程手感均匀。
+ * 旧档的 gain 值照常被消费(只是读回的滑杆位置不同),不需要迁移。 */
+/** 滑杆位置(0-100) → 增益(0-1):平方曲线 */
+const sliderToGain = (v: number): number => (v / 100) ** 2;
+/** 增益(0-1) → 滑杆位置(0-100):平方曲线的逆 */
+const gainToSlider = (gain: number): number => Math.round(Math.sqrt(gain) * 100);
+
 export function renderSettingsPage(host: HTMLElement, onBack: () => void): SettingsPage {
   host.querySelector('.settings')?.remove();
   const root = el('div', 'settings');
@@ -107,14 +117,14 @@ export function renderSettingsPage(host: HTMLElement, onBack: () => void): Setti
     });
 
     const st = read(cur);
-    paintVol(st.on ? Math.round(st.gain * 100) : 0);
+    paintVol(st.on ? gainToSlider(st.gain) : 0);
 
     box.append(icon, range);
     r.append(box);
     // refresh() 时要能重读设置:把重绘闭包挂到行上
     (r as HTMLElement & { repaint?: () => void }).repaint = () => {
       const s = read(cur);
-      paintVol(s.on ? Math.round(s.gain * 100) : 0);
+      paintVol(s.on ? gainToSlider(s.gain) : 0);
     };
     return r;
   };
@@ -123,11 +133,11 @@ export function renderSettingsPage(host: HTMLElement, onBack: () => void): Setti
     clear(list);
     list.append(
       volRow('背景音乐', (s) => ({ on: s.music, gain: s.musicGain }),
-        (v) => (v > 0 ? { music: true, musicGain: v / 100 } : { music: false })),
+        (v) => (v > 0 ? { music: true, musicGain: sliderToGain(v) } : { music: false })),
       volRow('游戏音效', (s) => ({ on: s.sfx, gain: s.sfxGain }),
-        (v) => (v > 0 ? { sfx: true, sfxGain: v / 100 } : { sfx: false })),
+        (v) => (v > 0 ? { sfx: true, sfxGain: sliderToGain(v) } : { sfx: false })),
       volRow('剧情朗读', (s) => ({ on: s.voice, gain: s.voiceGain }),
-        (v) => (v > 0 ? { voice: true, voiceGain: v / 100 } : { voice: false })),
+        (v) => (v > 0 ? { voice: true, voiceGain: sliderToGain(v) } : { voice: false })),
     );
   };
 

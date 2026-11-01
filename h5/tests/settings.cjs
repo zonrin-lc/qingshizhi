@@ -77,7 +77,7 @@ const DRIVER = `(async () => {
   out.zeroPaused = idleEl() ? idleEl().paused : null;
   out.zeroIcon = iconCls('背景音乐');
 
-  // 拖到 80:存 music=true + gain 0.8,图标变两波
+  // 拖到 80:存 music=true + gain 0.64(平方映射,见 ui/settings.ts),图标变两波
   slide('背景音乐', 80);
   await sleep(200);
   out.highMusic = saved().music;
@@ -282,7 +282,7 @@ withPage(
       ['拖到 0:BGM 立刻停声', out.zeroPaused === true],
       ['拖到 0:图标变静音叉', String(out.zeroIcon).includes('vol--m0')],
       ['拖到 80:写入 music=true', out.highMusic === true],
-      ['拖到 80:写入 gain 0.8', Math.abs((out.highGain ?? 0) - 0.8) < 0.001],
+      ['拖到 80:写入 gain 0.64(平方映射)', Math.abs((out.highGain ?? 0) - 0.64) < 0.001],
       ['拖到 80:图标变两波', String(out.highIcon).includes('vol--m3')],
       ['音乐拖大后恢复播放', resumed.found && resumed.paused === false],
       ['返回主菜单', out.backToMenu === true],
@@ -307,7 +307,7 @@ withPage(
         voiceReqs2.length === 0 && voicePlaying.playing === 0 && voicePlays4.length === 0,
         `配音请求 ${voiceReqs2.length} 条,在播 ${voicePlaying.playing} 句,播放调用 ${voicePlays4.length} 次`],
       // 持久化(改完再进一次设置页,滑杆位置要读回来)
-      ['滑杆位置从存档读回(音乐 80)', slid.musicPos === '80' && Math.abs((slid.musicGain ?? 0) - 0.8) < 0.001,
+      ['滑杆位置从存档读回(音乐 80)', slid.musicPos === '80' && Math.abs((slid.musicGain ?? 0) - 0.64) < 0.001,
         `位置 ${slid.musicPos} gain ${slid.musicGain}`],
       ['滑杆位置从存档读回(朗读 0)', slid.voicePos === '0', `位置 ${slid.voicePos}`],
       ['滑杆位置从存档读回(音效 0)', slid.sfxPos === '0', `位置 ${slid.sfxPos}`],
