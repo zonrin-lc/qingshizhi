@@ -144,6 +144,53 @@ export class Session {
   /** 具名引用,dispose 时才能把这个监听从常驻 main 上摘下来 */
   private readonly onSkipPointer = (): void => this.skipReveal();
 
+  /**
+   * 当前可点的卡:内联选项(dock:事件/抉择/章末)优先,其次底部手牌(蓄势卡也算)。
+   * 锁定卡无 role=button,天然排除;两区不会同时有活卡——内联选项出现时底部已翻卡背。
+   */
+  private navCards(): HTMLElement[] {
+    const inDock = this.storyEl
+      ? Array.from(this.storyEl.querySelectorAll<HTMLElement>('.dock .card[role="button"]'))
+      : [];
+    if (inDock.length > 0) return inDock;
+    return Array.from(this.opts.querySelectorAll<HTMLElement>('.card[role="button"]'));
+  }
+
+  /** 数字键直出的可发现性(2026-11-02):给当前可点卡挂悬停 title(dock 与底部手牌同口径) */
+  private tagNavHints(): void {
+    this.navCards().forEach((nc, ni) => { nc.title = `快捷键 ${ni + 1}`; });
+  }
+
+  /**
+   * 对局键盘导航(2026-11-02,PC/双端体验):方向键在选项卡间移焦(焦点不在卡行不抢,
+   * 保留页面滚动),数字键 1–N 直出第 N 张可点卡(事件内联选项同口径——都是 .card[role=button])。
+   * 浮层开着时键盘归浮层(openDialog 的 Tab 陷阱/Esc),数字键不许穿透出牌。
+   * 挂 document 是因为焦点可能在 body 上(点过正文区跳渐显后);具名以便 dispose 摘除。
+   */
+  private readonly onKeyNav = (e: KeyboardEvent): void => {
+    if (this.disposed) return;
+    if (e.defaultPrevented || e.ctrlKey || e.altKey || e.metaKey) return;
+    const t = e.target as HTMLElement | null;
+    if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
+    if (!this.overlay.hidden) return;
+    const cards = this.navCards();
+    if (cards.length === 0) return;
+    if (e.key.startsWith('Arrow')) {
+      const idx = cards.indexOf(document.activeElement as HTMLElement);
+      if (idx < 0) return;
+      const dir = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : -1;
+      e.preventDefault();
+      cards[(idx + dir + cards.length) % cards.length]?.focus();
+      return;
+    }
+    if (e.key >= '1' && e.key <= '9') {
+      const target = cards[Number(e.key) - 1];
+      if (!target) return;
+      e.preventDefault();
+      target.click();
+    }
+  };
+
   constructor(
     game: Game,
     mounts: { main: HTMLElement; opts: HTMLElement; chap: HTMLElement; band: HTMLElement; bar: HTMLElement; overlay: HTMLElement; stage: HTMLElement; deco: HTMLElement },
@@ -171,6 +218,7 @@ export class Session {
     // 点正文区 = 跳过渐显,把剩下的段落一次全亮出来。
     // 用 pointerdown 而不是 click:触屏上 click 会等到抬手,晚一拍。
     mounts.main.addEventListener('pointerdown', this.onSkipPointer);
+    document.addEventListener('keydown', this.onKeyNav);
   }
 
   /**
@@ -201,6 +249,7 @@ export class Session {
     this.liveSec = null;
     this.disposed = true;
     this.main.removeEventListener('pointerdown', this.onSkipPointer);
+    document.removeEventListener('keydown', this.onKeyNav);
   }
 
   /**
@@ -1534,6 +1583,7 @@ export class Session {
       xcard.append(el('span', 'card__badge t-xu', '蓄势'));
       xcard.append(xc);
       this.opts.append(xcard);
+      this.tagNavHints();
 
       // 章首 intro 后的第一轮(roundNo 还是 0):3s 内没点卡就亮选择提醒
       if (this.roundNo === 0) this.armPickHint(dealToken);
@@ -1672,6 +1722,7 @@ export class Session {
       if (o.hist) c.append(el('span', 'card__hist', '史'));
       dock.append(c);
     }
+    this.tagNavHints();
     // 财富见底时附应急之财入口(2026-10-25 激励视频,点位4);不满足条件不渲染
     this.appendCaifuAd(dock);
     this.scrollMainBottom();
@@ -1739,6 +1790,7 @@ export class Session {
     skipBody.append(lbl('且搁置', 'card__title u-dim'));
     skip.append(skipBody);
     dock.append(skip);
+    this.tagNavHints();
     // 财富见底时附应急之财入口(2026-10-25 激励视频,点位4);不满足条件不渲染
     this.appendCaifuAd(dock);
     this.scrollMainBottom();
@@ -1924,6 +1976,7 @@ export class Session {
       c.append(cardBody);
       dock.append(c);
     }
+    this.tagNavHints();
     // 财富见底时附应急之财入口(2026-10-25 激励视频,点位4);不满足条件不渲染
     this.appendCaifuAd(dock);
     this.scrollMainBottom();
