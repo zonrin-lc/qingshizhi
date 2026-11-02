@@ -25,7 +25,9 @@ const AUD = path.join(__dirname, '..', 'dist', 'assets');
 // Vite 会把 src/assets/** 全部摊平到 dist/assets/ 并加 hash,
 // 所以产物 URL 里既没有剧本名也没有章号 —— 只能靠文件名本身识别。
 // CDP 给的是完整绝对 URL(http://127.0.0.1:PORT/assets/xxx),匹配其中的 /assets/ 片段。
-const BGM_SRC = '(?:idle|(?:lisi|jingke|hanxin|xiangyu|chensheng)-(?:inst|vocal))-[A-Za-z0-9_-]{8}\\.(?:webm|m4a)$';
+// BGM 名单:<key>-inst/-vocal,剧本 key 从 scenario-meta.json 动态读(加剧本不用改这里)
+const SCEN_KEYS = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'src', 'data', 'scenario-meta.json'), 'utf8')).map((m) => m.key);
+const BGM_SRC = `(?:idle|(?:${SCEN_KEYS.join('|')})-(?:inst|vocal))-[A-Za-z0-9_-]{8}\\.(?:webm|m4a)$`;
 const AUDIO_URL_RE = /\/assets\/[^/]+\.(?:webm|m4a)$/;
 const BGM_RE = new RegExp(`\\/assets\\/${BGM_SRC}`);
 // 音效名单:必须与 src/game/sfx.ts 的 SfxName 同步。
@@ -52,11 +54,11 @@ const clipName = (f) => f.replace(/-[A-Za-z0-9_-]{8}\.(webm|m4a)$/, '');
 
 check('配音产物已构建', voiceFiles.length > 0, `${voiceFiles.length} 个`);
 
-// 源 ogg:TTS 批次产物(lisi_v2/lisi_probe + 其余剧本 <key>_v1),一条语音对应一个 webm 产物
+// 源 ogg:TTS 批次产物(lisi_v2/lisi_probe/lisi_v2s + 其余剧本 <key>_v1,秦卷其余四本补配 <key>_v1s),一条语音对应一个 webm 产物
 // (2026-10-20 起只出 webm,m4a 那套已砍)
 const srcDir = path.join(__dirname, '..', '..', 'assets', 'audio', 'voice');
 const srcOgg = fs.existsSync(srcDir)
-  ? fs.readdirSync(srcDir).filter((f) => /^(?:lisi_(?:v2|probe)|(?:jingke|hanxin|xiangyu|chensheng)_v1)_.*\.ogg$/.test(f))
+  ? fs.readdirSync(srcDir).filter((f) => /^(?:lisi_(?:v2|probe)|(?:jingke|hanxin|xiangyu|chensheng|liuche|dongfangshuo|huatuo|huoqubing|liguang|wangmang|wangzhaojun)_v1|lisi_v2s|(?:jingke|hanxin|xiangyu|chensheng)_v1s)_.*\.ogg$/.test(f))
   : [];
 check('配音切片数与 TTS 源一致', voiceFiles.length > 0 && voiceFiles.length === srcOgg.length,
   `产物 ${voiceFiles.length},源 ${srcOgg.length}`);
@@ -75,8 +77,9 @@ check('含历史修正切片(corr_N)', [...names].some((n) => /^corr_\d+$/.test(
 // 不配音的类别不该出现在产物里:主线事件选项结算(N-N_oN)、随机事件(rand/R-*)、旧的逐段切片(_sN)
 check('不含主线选项结算切片(N-N_oN)', ![...names].some((n) => /^\d+-\d+_o\d+$/.test(n)));
 check('不含旧的逐段切片(_sN)', ![...names].some((n) => /_s\d+$/.test(n)));
-// 加配音不该动到 BGM。11 首 = 11 个 webm(m4a 已砍)。
-check('BGM 产物仍是 11 首', files.filter(isBgm).length === 11,
+// 加配音不该动到 BGM。原先硬编码 11 首(秦卷 5 本 ×2 + idle);汉卷 BGM 入局后随剧本增长,
+// 改为下界断言(≥11),核心防混由下一条「配音与 BGM 没有混在同一命名空间」覆盖。
+check('BGM 产物存在且不少于 11 首', files.filter(isBgm).length >= 11,
   `${files.filter(isBgm).length} 个`);
 check('配音与 BGM 没有混在同一命名空间', voiceFiles.every(isVoice) && files.filter(isBgm).every((f) => !isVoice(f)));
 

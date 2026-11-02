@@ -270,6 +270,41 @@
   letter-spacing: 0.04em;
 }
 
+/* 未达成卡可点出「端倪」提示浮层(2026-11-01) */
+.galent.is-unknown {
+  cursor: pointer;
+  transition: transform var(--dur-quick) var(--ease-ink), box-shadow var(--dur-quick) var(--ease-ink);
+}
+.galent.is-unknown:hover,
+.galent.is-unknown:focus-visible {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 10px rgba(42, 37, 29, 0.14);
+  outline: none;
+}
+.galent.is-unknown:hover .galent__unk,
+.galent.is-unknown:focus-visible .galent__unk {
+  border-color: var(--accent, #8a6d3b);
+  color: var(--accent, #8a6d3b);
+}
+
+/* 端倪浮层:逐行路径提示 */
+.galhints {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-xs);
+  margin: var(--sp-xs) 0 var(--sp-sm);
+}
+.galhints__line {
+  font-size: var(--fs-body);
+  line-height: 1.75;
+  padding-left: 1em;
+  text-indent: -1em;
+}
+.galhints__line::before {
+  content: '· ';
+  color: var(--accent, #8a6d3b);
+}
+
 /* 已达成卡可点出结算详情 */
 .galent.is-done {
   cursor: pointer;

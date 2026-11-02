@@ -124,14 +124,16 @@ Object.keys(FILES).forEach(k => {
   if (A.longevity[0][0] <= nat) unknown.push(where + ' longevity tier1 阈值 ' + A.longevity[0][0] + ' ≤ 天然体魄水位 ' + nat + '（开局即白送延寿免疫，机制失效）');
 });
 
-/* v2.1.4 新增：印章五值封闭词表（B42）。动机来自「静默兜底」反模式——js/ui-ending.js 取图写作
+/* v2.1.4 新增：印章封闭词表（B42）。动机来自「静默兜底」反模式——js/ui-ending.js 取图写作
  * `SEAL_IMG[en.seal] || 'seal_xunshi'`，即剧本若声明了表外的印章值，**不报错、不加载失败**，
  * 只会静默显示成循史图。分不清是 bug 还是设计的失败，比报错难查得多，故改为加载期拒载。
- * 同时校验 SEAL_IMG 与词表逐格对齐（防改了词表忘了补图 / 反之）。 */
-const SEAL_TABLE = ['循史', '苟活', '稳健', '逆天', '败局'];
+ * 同时校验 SEAL_IMG 与词表逐格对齐（防改了词表忘了补图 / 反之）。
+ * 2026-10-28：词表五值 → 八值（+归隐/江湖/富家）。10-26 扩充结局已引入三枚延伸印，
+ * h5/src/data/seals.ts 当日已补齐三图；此处词表与计数断言滞后，跟进对齐。 */
+const SEAL_TABLE = ['循史', '苟活', '稳健', '逆天', '败局', '归隐', '江湖', '富家'];
 /* 取图映射抄自 js/ui-ending.js 的 SEAL_IMG，改词表或改图时**两处必须同步**——
  * 这里显式并列而非 import，是为了让"改了一处忘了另一处"变成可发现的漂移（下方逐格断言）。 */
-const SEAL_IMG_FOR = { '循史': 'seal_xunshi', '苟活': 'seal_gouhuo', '稳健': 'seal_wenjian', '逆天': 'seal_nitian', '败局': 'seal_baiju' };
+const SEAL_IMG_FOR = { '循史': 'seal_xunshi', '苟活': 'seal_gouhuo', '稳健': 'seal_wenjian', '逆天': 'seal_nitian', '败局': 'seal_baiju', '归隐': 'seal_guiyin', '江湖': 'seal_jianghu', '富家': 'seal_fujia' };
 let sealImgChecked = false, sealPngCount = 0;
 const coverage = {};   // 剧本 → 史实覆盖率读数（O-12）
 Object.keys(FILES).forEach(k => {
@@ -140,12 +142,12 @@ Object.keys(FILES).forEach(k => {
   Object.keys(D.ENDINGS).forEach(e => {
     const s = D.ENDINGS[e].seal;
     if (s == null) { unknown.push(k + ' ENDINGS/' + e + ' 未声明 seal'); return; }
-    if (SEAL_TABLE.indexOf(s) < 0) { unknown.push(k + ' ENDINGS/' + e + ' 印章值表外: ' + JSON.stringify(s) + '（五值封闭词表 ' + SEAL_TABLE.join('/') + '）——运行时将静默回落循史图'); return; }
+    if (SEAL_TABLE.indexOf(s) < 0) { unknown.push(k + ' ENDINGS/' + e + ' 印章值表外: ' + JSON.stringify(s) + '（八值封闭词表 ' + SEAL_TABLE.join('/') + '）——运行时将静默回落循史图'); return; }
     used[s] = (used[s] || 0) + 1;
   });
-  // 循史/败局 各本仅一处（E1/E8），苟活·稳健·逆天 各两处（E2E3/E4E5/E6E7）
-  ['循史', '败局'].forEach(s => { if (used[s] !== 1) unknown.push(k + ' 印章「' + s + '」应恰 1 个结局持有，实为 ' + (used[s] || 0)); });
-  ['苟活', '稳健', '逆天'].forEach(s => { if (used[s] !== 2) unknown.push(k + ' 印章「' + s + '」应恰 2 个结局持有（两条线各一），实为 ' + (used[s] || 0)); });
+  // 八印每本至少各一（2026-10-28 起替代旧的「恰1/恰2」硬计数——加结局不该误报，
+  // 防的是某印被意外删光。当前五本实测：循史1~2、苟活2、稳健3~5、逆天2~4、败局1、归隐/江湖/富家各1~2）
+  SEAL_TABLE.forEach(s => { if (!used[s]) unknown.push(k + ' 印章「' + s + '」无结局持有（八印每本至少各一）'); });
   // 印章图须覆盖词表每一值（全局一次，图与剧本无关，故置于循环外并置 flag）
   if (!sealImgChecked) {
     sealImgChecked = true;
@@ -258,7 +260,7 @@ Object.keys(FILES).forEach(k => {
 if (unknown.length) { console.log('未识别项 ' + unknown.length + ' 条：'); unknown.forEach(u => console.log('  ✘ ' + u)); process.exit(1); }
 console.log('✔ 键与路由扫描：五剧本全部 req/check 条件键、选项 to 目标、flag 置位来源均无未识别项');
 console.log('✔ 年龄档与寿元配置卫生：五本均显式声明 bands/longevity、严格升序，且 tier1 阈值高于天然体魄水位（无白送免疫）');
-console.log('✔ 印章五值封闭词表：五本全部结局 seal ∈ {循史,苟活,稳健,逆天,败局}，各值持有数合规'
+console.log('✔ 印章八值封闭词表：五本全部结局 seal ∈ {循史,苟活,稳健,逆天,败局,归隐,江湖,富家}，每印每本至少各一'
   + (sealPngCount ? '，' + sealPngCount + ' 枚图无缺失无孤儿' : '（assets/seals 未读入，跳过图侧校验）'));
 /* 命名债登记（jam.md B42 / 附录 A·待锚定事实 N-5）：印章「稳健」取图名为 seal_wenjian（文见），
  * 文件名与语义不对应。**只登记不自动改名**——改名要同步改 SEAL_IMG + 美术清单两处引用，

@@ -38,6 +38,18 @@ export const CHAR_IMG: Record<string, string> = {
   徐夫人: 'xufuren', 荀卿: 'xunqing', 义帝: 'yidi', 英布: 'yingbu',
   殷通: 'yintong', 张良: 'zhangliang', 周青臣: 'zhouqingchen', 周文: 'zhouwen',
   庄贾: 'zhuangjia',
+  // —— 汉卷(2026-11-01):七本 ⟦NPC⟧ 标记出场人物 ——
+  刘彻: 'liuche', 霍去病: 'huoqubing', 李广: 'liguang', 王昭君: 'wangzhaojun',
+  王莽: 'wangmang', 华佗: 'huatuo', 东方朔: 'dongfangshuo',
+  卫青: 'weiqing', 卫子夫: 'weizifu', 卫少儿: 'weishaoer', 平阳公主: 'pingyang',
+  公孙敖: 'gongsunao', 李敢: 'ligan', 浑邪王: 'hunyewang', 聂壹: 'nieyi',
+  韩安国: 'hananguo', 周亚夫: 'zhouyafu', 程不识: 'chengbushi', 毛延寿: 'maoyanshou',
+  呼韩邪单于: 'huhanye', 郅支单于: 'zhizhi', 复株累单于: 'fuzhulei', 刘玄: 'liuxuan',
+  刘秀: 'liuxiu', 王政君: 'wangzhengjun', 哀帝: 'aidi', 傅太后: 'futaihou',
+  钩弋夫人: 'gouyi', 曹操: 'caocao', 霍光: 'huoguang', 董仲舒: 'dongzhongshu',
+  张骞: 'zhangqian', 刘据: 'liuju', 江充: 'jiangchong', 荀彧: 'xunyu',
+  陈登: 'chendeng', 吴普: 'wupu', 樊阿: 'fana', 郭舍人: 'guosheren',
+  窦太主: 'doutaizhu', 董偃: 'dongyan',
 };
 
 // eager glob:值就是 { default: url },同步取;只把 URL 字符串打进包

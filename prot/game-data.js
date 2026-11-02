@@ -2202,7 +2202,10 @@
                   "weiji": 5
                 },
                 "dev": 5,
-                "hist": -10
+                "hist": -10,
+                "flags": [
+                  "wu_fenshu"
+                ]
               },
               "to": "4-6"
             },
@@ -5872,7 +5875,10 @@
       },
       "desc": "焚书令下，旧识深夜叩门，怀中抱着半部《诗》",
       "id": "ACT-73",
-      "type": "抉择"
+      "type": "抉择",
+      "req": {
+        "flag": "wu_fenshu"
+      }
     },
     {
       "chapters": [

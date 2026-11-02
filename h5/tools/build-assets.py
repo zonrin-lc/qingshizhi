@@ -174,6 +174,14 @@ ASSETS += [
     ("portrait", r"repo:image\portraits\char_hanxin.png",    "portrait/hanxin.webp",    620, 860, 86),
     ("portrait", r"repo:image\portraits\char_xiangyu.png",   "portrait/xiangyu.webp",   620, 860, 86),
     ("portrait", r"repo:image\portraits\char_chensheng.png", "portrait/chensheng.webp", 620, 860, 86),
+    # 汉卷七主角(2026-11-01)
+    ("portrait", r"repo:image\portraits\char_liuche.png",      "portrait/liuche.webp",      620, 860, 86),
+    ("portrait", r"repo:image\portraits\char_huoqubing.png",   "portrait/huoqubing.webp",   620, 860, 86),
+    ("portrait", r"repo:image\portraits\char_liguang.png",     "portrait/liguang.webp",     620, 860, 86),
+    ("portrait", r"repo:image\portraits\char_wangzhaojun.png", "portrait/wangzhaojun.webp", 620, 860, 86),
+    ("portrait", r"repo:image\portraits\char_wangmang.png",    "portrait/wangmang.webp",    620, 860, 86),
+    ("portrait", r"repo:image\portraits\char_huatuo.png",      "portrait/huatuo.webp",      620, 860, 86),
+    ("portrait", r"repo:image\portraits\char_dongfangshuo.png","portrait/dongfangshuo.webp",620, 860, 86),
 ]
 
 # ============ NPC 大立绘(对局页出场角色可切换,2026-10-14) ============
@@ -193,6 +201,13 @@ NPC_PORTRAIT_IDS = [
     "xiangyan", "xiangzhuang", "xiaohe", "xufuren", "xunqing", "yidi",
     "yingbu", "yingzheng", "yintong", "yuji", "zhanghan", "zhangliang",
     "zhaogao", "zhengguo", "zhouqingchen", "zhouwen", "zhonglimei", "zhuangjia",
+    # —— 汉卷 NPC(2026-11-01,34 人;汉卷主角已在上面的 portrait 组) ——
+    "aidi", "caocao", "chendeng", "chengbushi", "dongyan", "dongzhongshu",
+    "doutaizhu", "fana", "futaihou", "fuzhulei", "gongsunao", "gouyi",
+    "guosheren", "hananguo", "huoguang", "huhanye", "hunyewang", "jiangchong",
+    "ligan", "liuju", "liuxiu", "liuxuan", "maoyanshou", "nieyi", "pingyang",
+    "wangzhengjun", "weiqing", "weishaoer", "weizifu", "wupu", "xunyu",
+    "zhangqian", "zhizhi", "zhouyafu",
 ]
 for _cid in NPC_PORTRAIT_IDS:
     # 两个源文件名与标准读音不一致:樊於期(於 wū)写成了 fanyuqi,钟离眜(眜 mò)写成了 zhonglimo

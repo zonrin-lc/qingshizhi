@@ -18,6 +18,7 @@ import { backBtn, brandLogo, btn, divider, el, lbl, openDialog } from './kit';
 import { SCENARIOS, loadScenario, type ScenarioMeta } from '../data/scenarios';
 import { endingRecords, type EndingRec } from '../game/collection';
 import { stripGloss } from '../game/gloss';
+import { buildEndingHints } from '../game/hints';
 import type { ScenarioData } from '../../types/scenario';
 import { SEALS, sealImg } from '../data/seals';
 import imgFrame from '../assets/save/frame.webp';
@@ -49,6 +50,8 @@ interface Entry {
   intro: string;
   zhuan: string;
   rec: EndingRec | undefined;
+  /** 端倪(达成提示,由 hints.ts 从剧本数据派生);未达成卡的浮层内容 */
+  hints: string[];
 }
 
 /** 当前查看的剧本 key;进页重置为第一个剧本(与存档页同口径) */
@@ -184,6 +187,33 @@ export function renderGalleryPage(host: HTMLElement, onBack: () => void): Galler
     openDialog(overlay, box, { focus: closeBtn, onClose: closeDetail });
   };
 
+  /**
+   * 未达成卡的「端倪」浮层(2026-11-01):不泄结局名/赞文,只给由剧本数据
+   * 派生的达成路径提示(hints.ts)——哪章哪事件、择哪项、需何种条件。
+   */
+  const showHint = (e: Entry, trigger?: HTMLElement): void => {
+    while (overlay.firstChild) overlay.removeChild(overlay.firstChild);
+    const box = el('div', 'overlay__box overlay__box--scroll panel-scroll--summary galdetail');
+    const head = el('div', 'galdetail__head');
+    const info = el('div', 'galdetail__info');
+    info.append(lbl('未 达 成 之 局', 'overlay__title u-kai'));
+    head.append(info);
+    box.append(head);
+    box.append(lbl('此结局尚未在任一局中达成。残迹之下,尚有端倪可寻。', 'galdetail__meta u-dim'));
+    box.append(divider('端 倪'));
+    const list = el('div', 'galhints');
+    for (const line of e.hints) list.append(lbl(line, 'galhints__line u-qing'));
+    box.append(list);
+    const row = el('div', 'overlay__row');
+    const closeBtn = btn('收 起', { variant: 'primary', onClick: () => closeDetail() });
+    row.append(closeBtn);
+    box.append(row);
+    overlay.append(box);
+    overlay.hidden = false;
+    detailTrigger = trigger ?? null;
+    openDialog(overlay, box, { focus: closeBtn, onClose: closeDetail });
+  };
+
   // 页面销毁后迟到的 resolve 不许再往里写(与 main.ts 的 navToken 同思路)
   let alive = true;
 
@@ -221,7 +251,7 @@ export function renderGalleryPage(host: HTMLElement, onBack: () => void): Galler
     if (entries) {
       const grid = el('div', 'galsec__entries');
       for (const ent of entries) {
-        grid.append(entry(ent, ent.key.includes(':'), showDetail));
+        grid.append(entry(ent, ent.key.includes(':'), showDetail, showHint));
       }
       sec.append(grid);
     }
@@ -323,11 +353,12 @@ function portrait(meta: ScenarioMeta, entries: Entry[] | null | undefined): HTML
 /** 从剧本数据铺出全部结局条目(本体 + 变体),不建 DOM */
 function buildEntries(data: ScenarioData): Entry[] {
   const recs = endingRecords(data.SCENARIO.id);
+  const hints = buildEndingHints(data);
   const out: Entry[] = [];
   for (const [id, def] of Object.entries(data.ENDINGS)) {
-    out.push({ key: id, name: stripGloss(def.name), seal: def.seal, intro: stripGloss(def.brief ?? brief(def.zhuan ?? '')), zhuan: def.zhuan ?? '', rec: recs[id] });
+    out.push({ key: id, name: stripGloss(def.name), seal: def.seal, intro: stripGloss(def.brief ?? brief(def.zhuan ?? '')), zhuan: def.zhuan ?? '', rec: recs[id], hints: hints.get(id) ?? [] });
     for (const [vk, v] of Object.entries(def.variants ?? {})) {
-      out.push({ key: `${id}:${vk}`, name: stripGloss(v.name), seal: def.seal, intro: stripGloss(v.brief ?? brief(v.zhuan ?? '')), zhuan: v.zhuan ?? '', rec: recs[`${id}:${vk}`] });
+      out.push({ key: `${id}:${vk}`, name: stripGloss(v.name), seal: def.seal, intro: stripGloss(v.brief ?? brief(v.zhuan ?? '')), zhuan: v.zhuan ?? '', rec: recs[`${id}:${vk}`], hints: hints.get(`${id}:${vk}`) ?? [] });
     }
   }
   return out;
@@ -344,9 +375,14 @@ function brief(zhuan: string): string {
 }
 
 /** 一张结局卡:已达成 = 实线白底卡(印 + 名 + 简介 + 达成次数),可点击弹出结算详情;
- * 未达成 = 虚线浅底卡(? + 未达成)。两卡同底图尺寸。
+ * 未达成 = 虚线浅底卡(? + 未达成),可点击弹出「端倪」提示浮层(不泄名,只给路径)。
  * 变体卡带 galent--variant 类(不再缩进,宽度与本体卡统一);data-ending 落结局键供测试与排查。 */
-function entry(ent: Entry, variant: boolean, onDetail: (e: Entry, trigger: HTMLElement) => void): HTMLElement {
+function entry(
+  ent: Entry,
+  variant: boolean,
+  onDetail: (e: Entry, trigger: HTMLElement) => void,
+  onHint: (e: Entry, trigger: HTMLElement) => void,
+): HTMLElement {
   const { key, name, seal: sealName, rec } = ent;
   const row = el('div', `galent${variant ? ' galent--variant' : ''}${rec ? '' : ' is-unknown'}`);
   row.dataset.ending = key;
@@ -356,9 +392,20 @@ function entry(ent: Entry, variant: boolean, onDetail: (e: Entry, trigger: HTMLE
     const col = el('div', 'galent__col');
     col.append(
       lbl('未 达 成', 'galent__name galent__name--unk u-kai'),
-      lbl('此结局尚未在任一局中达成', 'galent__quote u-dim'),
+      lbl('此结局尚未在任一局中达成 · 点击查看端倪', 'galent__quote u-dim'),
     );
     row.append(lbl('?', 'galent__unk'), col);
+    row.setAttribute('role', 'button');
+    row.tabIndex = 0;
+    const fire = (e: Event): void => {
+      e.preventDefault();
+      onHint(ent, row);
+    };
+    row.addEventListener('click', fire);
+    row.addEventListener('keydown', (e) => {
+      if (e.repeat) return;
+      if (e.key === 'Enter' || e.key === ' ') fire(e);
+    });
     return row;
   }
   const icon = el('img', 'galent__seal') as HTMLImageElement;

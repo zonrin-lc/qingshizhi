@@ -4,11 +4,26 @@
  * 不真打一整局 —— ending.cjs 已经验过「结局落地写记录」那条链路;
  * 这里直接往 localStorage 播种一份收藏,验图鉴页的渲染口径:
  * 立绘卡 + 缩略图切换剧本、x/y 进度、已达成的名字/简介/次数/评级(含旧档字母迁移)、
- * 未达成的只给谜面、已达成卡点开结算详情浮层。
+ * 未达成的只给谜面(可点开「端倪」路径提示,仍不泄名字)、已达成卡点开结算详情浮层。
  */
 'use strict';
 
 const { withPage, report } = require('./lib/harness.cjs');
+
+/* 端倪浮层的泄名判定(2026-11-01):只比对该条目自身的完整结局名(去 ⟦⟧ 词条标记)。
+ * 不用地名/人名片段当泄露 —— 提示本就要指到「哪章哪事件」,
+ * 事件题里的「东市」「沙丘」是路径信息,不算泄名。 */
+const LISI_ENDING_NAMES = (() => {
+  const d = require('../../prot/lua-data/lisi.json');
+  const map = {};
+  for (const [id, def] of Object.entries(d.ENDINGS)) {
+    map[id] = String(def.name).replace(/[⟦⟧]/g, '');
+    for (const [vk, v] of Object.entries(def.variants || {})) {
+      map[`${id}:${vk}`] = String(v.name).replace(/[⟦⟧]/g, '');
+    }
+  }
+  return map;
+})();
 
 const DRIVER = `(async () => {
   const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -62,8 +77,8 @@ const DRIVER = `(async () => {
   const kv = lisiEntries.find(r => r.dataset.ending === 'E4:kuaiji');
   const unknowns = lisiEntries.filter(r => r.classList.contains('is-unknown'));
 
-  // 已达成卡点开结算详情浮层,收起后消失;未达成卡点了不应有反应
-  const detail = { opened: false, hasName: false, hasStat: false, hasZhuan: false, closed: false, unkQuiet: false };
+  // 已达成卡点开结算详情浮层,收起后消失;未达成卡点开「端倪」提示浮层(2026-11-01)
+  const detail = { opened: false, hasName: false, hasStat: false, hasZhuan: false, closed: false, unkHint: false, unkHintLines: 0, unkHintLeak: false, unkHintClosed: false };
   if (e1) {
     e1.click();
     await sleep(150);
@@ -81,8 +96,20 @@ const DRIVER = `(async () => {
     detail.closed = !!(ov && ov.hidden);
     const unk = unknowns[0];
     if (unk) unk.click();
-    await sleep(120);
-    detail.unkQuiet = !!(ov && ov.hidden);
+    await sleep(150);
+    const hov = q('.gallery .overlay');
+    const hbox = q('.gallery .galdetail');
+    detail.unkHint = !!(hov && !hov.hidden && hbox && hbox.textContent.includes('端'));
+    detail.unkHintLines = hbox ? hbox.querySelectorAll('.galhints__line').length : 0;
+    // 端倪只给路径提示,不泄该条目自身的结局名
+    const NM = ${JSON.stringify(LISI_ENDING_NAMES)};
+    const unkName = unk ? NM[unk.dataset.ending] : null;
+    detail.unkName = unkName;
+    detail.unkHintLeak = !!(hbox && unkName && hbox.textContent.includes(unkName));
+    const hclose = hbox ? [...hbox.querySelectorAll('.btn')].find(b => b.textContent.includes('收')) : null;
+    if (hclose) hclose.click();
+    await sleep(150);
+    detail.unkHintClosed = !!(hov && hov.hidden);
   }
 
   // 切到荆轲(缩略图第 2 枚):右栏换成分节 0/18,立绘换名签
@@ -135,9 +162,11 @@ withPage(async ({ evaluate, consoleErrors }) => {
     ['旧档字母评级/旧最佳分不再泄露', !!out.e2Text && out.e2Text.includes('兰陵归鼠') && !out.e2Text.includes('48') && !out.e2Text.includes('乙下') && !out.e2Text.includes('B')],
     ['变体条目带 galent--variant 类与自身名字', out.kvIsVariant === true && !!out.kvText && out.kvText.includes('会稽老丈')],
     ['未达成条目只留谜面(28 条,不泄露名字)', out.unknownCount === 28 && out.unknownLeak === false],
-    ['聚合条:总览 4 / 245,八印计数正确(图标 + n/m)', out.ovText.includes('4 / 245') && out.ovText.includes('1/23') && out.ovText.includes('1/42') && out.ovText.includes('1/40') && out.ovText.includes('0/77') && out.ovText.includes('0/5') && out.ovText.includes('0/11')],
+    ['聚合条:总览 4 / 308,八印计数正确(图标 + n/m)', out.ovText.includes('4 / 308') && out.ovText.includes('1/23') && out.ovText.includes('1/42') && out.ovText.includes('1/64') && out.ovText.includes('1/58') && out.ovText.includes('0/77') && out.ovText.includes('0/12') && out.ovText.includes('0/20')],
     ['已达成卡点开结算详情(名/次数/太史公曰,无总分与评级)', out.detail?.opened === true && out.detail?.hasName === true && out.detail?.hasStat === true && out.detail?.hasZhuan === true],
-    ['收起后浮层关闭,未达成卡点了不开', out.detail?.closed === true && out.detail?.unkQuiet === true],
+    ['收起后浮层关闭', out.detail?.closed === true],
+    ['未达成卡点开端倪浮层(有提示行,不泄结局名)', out.detail?.unkHint === true && (out.detail?.unkHintLines ?? 0) >= 1 && out.detail?.unkHintLeak === false],
+    ['端倪浮层可收起', out.detail?.unkHintClosed === true],
     ['切缩略图到荆轲:分节 0/32、32 条目、立绘换名签', out.sw?.jkProg === '结局 0/32' && out.sw?.jkEntries === 32 && out.sw?.jkPortrait === '荆 轲'],
     ['切回李斯进度恢复 4/32', out.sw?.back === '结局 4/32'],
     ['返回回到主菜单', out.menuBack === true],

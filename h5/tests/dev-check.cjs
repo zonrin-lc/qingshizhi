@@ -133,7 +133,16 @@ async function startDevServer() {
     await c.send('Log.enable', {}, sessionId);
     await c.send('Page.enable', {}, sessionId);
     await c.send('Page.navigate', { url: URL }, sessionId);
-    await sleep(3500);
+    // 冷启动时 vite 按需编译整个模块图,固定 sleep 在慢机器上不够 —— 轮询等 #app 真的渲染出来
+    let rendered = false;
+    for (let i = 0; i < 120 && !rendered; i += 1) {
+      await sleep(250);
+      const r = await c.send('Runtime.evaluate', {
+        expression: `(document.getElementById('app')||{}).innerHTML?.length || 0`,
+        returnByValue: true }, sessionId);
+      rendered = (r.result.value || 0) > 0;
+    }
+    await sleep(500);
 
     // 入口动线:主菜单 → 选择页 → 对局页(对齐封存 Lua 版 home.lua)。
     // 分三步验:先确认主菜单渲染,再点「开 始 游 戏」确认选择页,最后点漩涡入局。
