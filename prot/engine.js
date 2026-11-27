@@ -72,24 +72,61 @@
     this.diff = data.DIFFICULTY[diffKey];
     this.rng = rng || makeStateRng(Math.floor(Math.random() * 4294967296));
     this._streams = streams || null;   // 按用途注入的随机流（测试用）：{ risk, event, corr, card }
-    this._rngStreams = {};             // 惰性派生的随机流缓存（见 _stream）
+    this._rngStreams = {};             // 已播种的派生流缓存（见 _seedStreams）
+    this._seedStreams();
     this.resetAll();
   }
 
-  /* 随机流分流（v1.6.0）：按用途拆流，使险招骰点/际遇/修正不再与发牌共享同一随机序列
-   * （原先前面抽到什么牌会改变后面骰到什么点数，连续"倒霉"无法归因）。
-   * 注入优先（streams[name]）；未注入的流在首次使用时才从主 rng 取一值作种子派生
-   * makeStateRng——构造时刻不消耗主流，对既有轨迹扰动最小。
-   * card（发牌）不派生：未注入时回退主 rng，发牌轨迹保持不变。 */
+  /* ---------- 五流分离（v1.6.0 拆流 / v2.2.5 修跨流串扰） ----------
+   * 派生流种子登记表：键 = 流名，值 = 各流专属盐值（互异非零常数，仅用于把同一源
+   * 拆成互不相同的序列）。card（发牌）不在表内——它就是主 rng 本身。 */
+  var STREAM_SALT = { risk: 0x51ED270B, event: 0x2C1B3C6D, corr: 0x9E3779B9, ill: 0x85EBCA6B };
+
+  /* 构造时刻一次性播种全部派生流（v2.2.5 · GDD 09 章 §7 / 08 章 §8.2 第 4 条）。
+   *
+   * v1.6.0 起各流在**首次使用时**才从主 rng 取一值作种子惰性派生——这个时机取决于玩法
+   * （玩家第一张险招卡出在哪一回合），于是「先掷骰」会挪走主流一格、把后续发牌序列整体
+   * 后移。实测同种子同起手、第二章各打一张卡：打险招卡（ACT-22，掷骰）与打安全卡
+   * （ACT-23，不掷骰）下一回合发牌分别为 ACT-2/ACT-22/ACT-66 与 ACT-19/ACT-2/ACT-71
+   * ——掷骰流的一次推进改变了抽卡序列，正是 08 章明令禁止的「跨流串扰」
+   * （换骰=换牌，「固定其余四流只换一抉择→其余事件完全复现」的反事实归因失效）。
+   *
+   * 修法：全部派生流的种子在**构造时刻**一次性定死，此后任何流推进都不再触碰主 rng：
+   *   ① 主 rng 带 _getState（浏览器 makeStateRng / 存档恢复路径 / balance-sim 的
+   *      mulberry32）：非破坏读取当前内部状态再加盐作种子，**不消耗**主流
+   *      → card 流（= 主 rng）的发牌轨迹与此前逐位一致；
+   *   ② 主 rng 是裸函数（测试的 () => 0.99 常量骰）：无状态可读，回退取一值作种子。
+   *      常量骰每次取值返回同一个数，「消耗」不挪动任何序列，且该值与旧惰性派生
+   *      在首次使用时取到的值相同 → 测试既有轨迹逐位保留（不加盐，四流共用一种子，
+   *      与拆流前一致——各流仍是独立实例，推进互不移位，不变式依然成立）。
+   * 由此「任一流推进不改其余四流序列」成为可被测试证伪的硬性质（见 test-streams.js）。 */
+  Game.prototype._seedStreams = function () {
+    var hasState = this.rng && typeof this.rng._getState === 'function';
+    for (var name in STREAM_SALT) {
+      var seed = hasState
+        ? ((this.rng._getState() ^ STREAM_SALT[name]) | 0)
+        : (Math.floor(this.rng() * 4294967296) | 0);   // 常量骰：与旧惰性派生种子逐位一致
+      this._rngStreams[name] = makeStateRng(seed);
+    }
+  };
+
+  /* 取流：注入优先（测试自持轨迹）；card 回退主 rng（发牌轨迹保持不变）。
+   * 其余流已在构造时播种；此处的惰性派生仅为兜底——_importLive 恢复旧档/残档时
+   * 若某流不在存档里，按恢复后的主流状态确定性补种（见该处注释）。 */
   Game.prototype._stream = function (name) {
     if (this._streams && typeof this._streams[name] === 'function') return this._streams[name];
     if (name === 'card') return this.rng;
     var s = this._rngStreams[name];
-    if (!s) {
-      s = makeStateRng(Math.floor(this.rng() * 4294967296));
-      this._rngStreams[name] = s;
-    }
+    if (!s) s = this._rngStreams[name] = makeStateRng(this._deriveSeed(name));
     return s;
+  };
+
+  /* 兜底派生种子：主 rng 带 _getState 则非破坏读状态（不消耗主流），否则取一值 */
+  Game.prototype._deriveSeed = function (name) {
+    var raw = (this.rng && typeof this.rng._getState === 'function')
+      ? this.rng._getState()
+      : Math.floor(this.rng() * 4294967296);
+    return ((STREAM_SALT[name] != null ? raw ^ STREAM_SALT[name] : raw) | 0);
   };
 
   Game.prototype.resetAll = function () {
@@ -1567,12 +1604,17 @@
     return this.nextChapter();
   };
 
+  /** 还有没有下一章(纯谓词;H5 判「末章结算是否算通关」用)。
+   *  与 nextChapter() 的判据同源——nextChapter 带副作用(会推进章节),
+   *  UI 只想判断时用这个,避免各自手抄同一行判据漂移(2026-11-27)。 */
+  Game.prototype.hasNextChapter = function () {
+    return this.chapterIdx + 1 < this.d.CHAPTERS.length;
+  };
+
   Game.prototype.nextChapter = function () {
-    if (this.chapterIdx + 1 < this.d.CHAPTERS.length) {
-      this.enterChapter(this.chapterIdx + 1);
-      return { type: 'chapter', chapter: this.chapter() };
-    }
-    return { type: 'none' };
+    if (!this.hasNextChapter()) return { type: 'none' };
+    this.enterChapter(this.chapterIdx + 1);
+    return { type: 'chapter', chapter: this.chapter() };
   };
 
   /* ---------- 回溯 ---------- */
@@ -2175,9 +2217,14 @@
     // 随机轨迹恢复（v2.2.0）：主 rng 与已派生流的内部状态随档复原，
     // 读档后的发牌/际遇/险招/修正骰点接续存档时刻的序列。
     // 注入的测试流（无 _setState）跳过——测试自行注入，轨迹由测试自持。
+    // v2.2.5 补种规则：v2.2.0 起全部派生流在构造期即播种并随档存取，故新档四流齐全；
+    // 旧档/残档可能缺某流（如疾病流从未触发的存档）。缺流须按**恢复后的主流状态**
+    // 确定性补种（与 _seedStreams 同一公式），而不是留着构造期的种子——否则补种的
+    // 流会无视存档进度、回到开局序列。先恢复主流再补种，顺序不可倒置。
     var rs = live.rng;
     if (rs && typeof rs === 'object') {
       if (typeof rs.main === 'number' && isFinite(rs.main) && this.rng && typeof this.rng._setState === 'function') this.rng._setState(rs.main);
+      this._rngStreams = {};   // 先清空：残留的构造期种子不得混入存档恢复
       if (rs.streams && typeof rs.streams === 'object') {
         for (var nm in rs.streams) {
           var sv2 = rs.streams[nm];
@@ -2186,6 +2233,10 @@
           f._setState(sv2);
           this._rngStreams[nm] = f;
         }
+      }
+      // 缺流按恢复后的主流状态补种（与 _seedStreams/_deriveSeed 同一公式，逐位一致）
+      for (var nm2 in STREAM_SALT) {
+        if (!this._rngStreams[nm2]) this._rngStreams[nm2] = makeStateRng(this._deriveSeed(nm2));
       }
     }
     // 章首快照恢复：章内回溯仍回到本章开头。快照缺失时以当前状态重拍（回溯点 = 读档点）；
