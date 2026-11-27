@@ -25,10 +25,11 @@
 
     prot/             ← 规则真源与开发工具(H5 依赖,继续维护)
       engine.js            规则引擎(单一真源,H5 经 Vite alias 直接引用)
-      lua-data/            五本剧本 JSON —— **现役数据真源**(目录名里的 "lua" 是历史遗留)
-      *-data.js            由 lua-data/*.json 生成的 JS 产物(H5 吃这份)
+      lua-data/            十二本剧本 JSON —— **现役数据真源,H5 直吃这份**(目录名里的 "lua" 是历史遗留)
+      *-data.js            由 lua-data/*.json 生成的 JS 产物(**prot/ 侧 Node 测试吃这份**,
+                           仅 5 本有产物;改 JSON 后须跑 sync-data-js.js 才能让 prot 测试与真源对齐)
       sync-data-js.js      生成器(唯一的生成方向:json → js)
-      verify-data-js.js    数据等价门禁(JSON ↔ JS,取代了原 p1-verify)
+      verify-data-js.js    数据等价门禁(JSON ↔ JS,覆盖所有已存在产物,取代了原 p1-verify)
       test-*.js            规则回归(test-sim / test-ui-contract / test-fate …)
       balance-sim.js      平衡模拟
       path-stats.js        路径统计
@@ -59,8 +60,8 @@
 
 ```bash
 npm --prefix prot run verify   # 数据等价(JSON ↔ JS)
-npm --prefix prot test         # 规则回归(8 套;jingke / chensheng 各 2 项为既有基线红)
-cd h5 && npm run test:browser  # 浏览器验收 20 套(需真实 Chrome)
+npm --prefix prot test         # 规则回归(16 套;含 test-streams.js 五流独立,全绿为过)
+cd h5 && npm run test:browser  # 浏览器验收 23 套(需真实 Chrome)
 ```
 
 ## 注意
