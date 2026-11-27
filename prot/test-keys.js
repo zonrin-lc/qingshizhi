@@ -257,6 +257,104 @@ Object.keys(FILES).forEach(k => {
   console.log('        五本各有一段专属病殁史传（项羽 162 字最长），均非死内容。');
 }
 
+/* v2.2.5 新增（2026-11-26）：跨本数据不变式 —— 覆盖全部 12 本。
+ * 动机：test-sim.js:987 的修正池断言只护李斯 1 本，汉七本的专属测试对 CORRECTIONS
+ * 提及次数为 0，霍去病本 8 条（缺逆天段第 3 条）的违规漏到本轮审查才被发现；
+ * 陈胜本 ATTRS[].words 全缺，硬核难度 10 维状态词全部显示「—」同样无人拦截。
+ * 两条不变式均从磁盘直读 JSON（不经 *-data.js），覆盖面自动跟随 lua-data 目录。
+ *
+ * ① 修正池（GDD 00-总纲「每剧本恰 9 条、正向 0」/ 04 口径 #5 / 05 写作规范 §⑦「校验拒载」）：
+ *    · 条数恰 9；
+ *    · 分段从本本 DEV_BANDS 推导（不硬编码 21/46/71）：循史段 0 条，其余每段恰 3 条，
+ *      且条目 [minDev,maxDev] 须整体落在单一段内；
+ *    · 方向全负向：非反向属性 ≤0；反向属性（危机类）≥0 ——「负向」在反向维上即「只增不减」；
+ *    · 改流及更高段 chance===1（GDD-1.0.1 B48：改流及以上无条件落地）；
+ *    · 每条 title/segs/eff 结构齐全。
+ *    （⚠ 不锁幅度：GDD 口径 #15 的「±5~±20」与现役数据冲突——微澜段实为 ±2~±4 小幅
+ *       敲打、刘彻本逆天段危机 +24/+28/+30。幅度口径属文档-数据漂移，另行登记，不在本闸。）
+ * ② 硬核状态词（GDD 3.4 W2 逐维立表 / W3 单射可逆推 / W4 危机反向出词）：
+ *    · 每维 ≥3 档、阈值严格降序、末档阈值为 0、维内词互异且非空。 */
+{
+  const { P } = require('./paths');
+  const pathm = require('path');
+  const fsx = require('fs');
+  const ALL = P.allScenarios();
+  console.log('✔ 跨本不变式（修正池 + 硬核状态词）——覆盖全部 ' + ALL.length + ' 本：');
+  let corrOK = 0, wordOK = 0;
+  ALL.forEach((k) => {
+    const D = JSON.parse(fsx.readFileSync(pathm.join(__dirname, 'lua-data', k + '.json'), 'utf8'));
+
+    /* ① 修正池 */
+    {
+      const C = D.CORRECTIONS || [];
+      const bands = (D.DEV_BANDS || []).slice().sort((a, b) => a.max - b.max);
+      const inverse = new Set((D.ATTRS || []).filter((a) => a.inverse).map((a) => a.k));
+      if (C.length !== 9) unknown.push(k + ' 修正池 ' + C.length + ' 条（应恰 9 条——拒载级）');
+      const per = new Map();
+      bands.forEach((b, i) => {
+        const low = i === 0 ? 0 : bands[i - 1].max + 1;
+        per.set(b.max, C.filter((c) => c.minDev >= low && c.maxDev <= b.max).length);
+      });
+      bands.forEach((b, i) => {
+        const n = per.get(b.max);
+        if (i === 0) { if (n !== 0) unknown.push(k + ' 循史段(≤' + b.max + ')不应有修正条目，实有 ' + n); }
+        else if (n !== 3) unknown.push(k + ' ' + b.name + '段(≤' + b.max + ')修正 ' + n + ' 条（应恰 3）');
+      });
+      const orphan = C.filter((c) => !bands.some((b, i) => c.minDev >= (i === 0 ? 0 : bands[i - 1].max + 1) && c.maxDev <= b.max));
+      if (orphan.length) unknown.push(k + ' ' + orphan.length + ' 条修正的 [minDev,maxDev] 跨段或越界: ' + orphan.map((c) => c.title).join('/'));
+      C.forEach((c) => {
+        if (typeof c.title !== 'string' || !c.title) unknown.push(k + ' 修正条目缺 title: ' + JSON.stringify(c).slice(0, 60));
+        if (!Array.isArray(c.segs) || !c.segs.length || c.segs.some((x) => typeof x !== 'string' || !x)) unknown.push(k + ' 修正「' + c.title + '」segs 缺失或含空段');
+        const attrs = (c.eff && c.eff.attrs) || {};
+        Object.keys(attrs).forEach((ak) => {
+          const v = attrs[ak];
+          if (inverse.has(ak)) { if (v < 0) unknown.push(k + ' 修正「' + c.title + '」反向属性 ' + ak + v + '（危机只增不减）'); }
+          else if (v > 0) unknown.push(k + ' 修正「' + c.title + '」出现正向变动 ' + ak + '+' + v + '（GDD：修正无正向）');
+        });
+        const band = bands.find((b, i) => c.minDev >= (i === 0 ? 0 : bands[i - 1].max + 1) && c.maxDev <= b.max);
+        if (band && bands.indexOf(band) >= 2 && c.chance !== 1) unknown.push(k + ' ' + band.name + '段「' + c.title + '」chance=' + c.chance + '（改流及以上须无条件落地）');
+        if (!(c.chance > 0 && c.chance <= 1)) unknown.push(k + ' 修正「' + c.title + '」chance=' + c.chance + '（应在 (0,1]）');
+      });
+      if (!unknown.some((u) => u.startsWith(k + ' 修正池') || u.startsWith(k + ' ' + '') && false)) corrOK++;
+    }
+
+    /* ② 硬核状态词 */
+    {
+      let bad = 0;
+      (D.ATTRS || []).forEach((a) => {
+        const w = a.words || [];
+        if (w.length < 3) { unknown.push(k + ' ' + a.k + ' 状态词仅 ' + w.length + ' 档（GDD W2：逐维立表，应 ≥3 档）'); bad++; return; }
+        for (let i = 1; i < w.length; i++) if (w[i - 1][0] <= w[i][0]) { unknown.push(k + ' ' + a.k + ' 状态词阈值未严格降序 @' + i); bad++; }
+        if (w[w.length - 1][0] !== 0) { unknown.push(k + ' ' + a.k + ' 状态词末档阈值非 0（最低档不可达）'); bad++; }
+        const names = w.map((x) => x[1]);
+        if (new Set(names).size !== names.length) { unknown.push(k + ' ' + a.k + ' 状态词不互异（W3 单射可逆推失效）'); bad++; }
+        if (names.some((x) => typeof x !== 'string' || !x)) { unknown.push(k + ' ' + a.k + ' 状态词含空词'); bad++; }
+      });
+      /* 知遇类维度（junxin）开局不得落在最低档：最低档词是「已失宠」语感的终局语
+       * （君臣相疑/天恩渐薄/众叛亲离…），而知遇线的弧线是「初识→渐深→决裂」，
+       * 开局应落在中性的第 3 档（参照 李斯君心「不咸不淡」、陈胜部众归心「人心初聚」）。
+       * 本轮修复前 10/12 本开局即最低档（韩信开局未遇汉王却显示「君臣相疑」等），
+       * 已按「降第 3 档阈值」统一修复；此闸防回潮。其余维度不设此限——
+       * 文吏无武（李斯武力「手无缚鸡」）、寒门无财（韩信「家徒四壁」）属刻意开局风味。 */
+      const jx = (D.ATTRS || []).find((a) => a.k === 'junxin');
+      if (jx && jx.words && jx.words.length) {
+        const init = D.INIT.junxin;
+        const ws = jx.words.slice().sort((x, y) => y[0] - x[0]);
+        const hit = ws.find((x) => init >= x[0]);
+        /* 显式豁免：最低档词已改写为开局兼容语（双读=卑微开局+败局）的本。
+         * xiangyu 是唯一例外——其第 3 档「面合心离」预设「已有诸侯之盟」，不能作
+         * 会稽起兵时的开局语，故不降阈值、改写最低档为「诸侯未附」（起兵时诸侯
+         * 尚未归附 / 垓下时诸侯不附，双读皆通）。新增豁免须在此登记理由。 */
+        const LOW_OK = { xiangyu: '诸侯未附' };
+        if (hit === ws[ws.length - 1] && LOW_OK[k] !== hit[1]) unknown.push(k + ' 知遇(junxin)开局 ' + init + ' 落最低档「' + hit[1] + '」（应落中性第 3 档——知遇线开局不应已是失宠语）');
+      }
+      if (!bad) wordOK++;
+    }
+  });
+  console.log('  修正池不变式 ' + corrOK + '/' + ALL.length + ' 本达标（恰 9 条 / 分段各 3 / 全负向 / 改流以上必触发）');
+  console.log('  状态词不变式 ' + wordOK + '/' + ALL.length + ' 本达标（每维 ≥3 档 / 降序 / 末档 0 / 词互异）');
+}
+
 if (unknown.length) { console.log('未识别项 ' + unknown.length + ' 条：'); unknown.forEach(u => console.log('  ✘ ' + u)); process.exit(1); }
 console.log('✔ 键与路由扫描：五剧本全部 req/check 条件键、选项 to 目标、flag 置位来源均无未识别项');
 console.log('✔ 年龄档与寿元配置卫生：五本均显式声明 bands/longevity、严格升序，且 tier1 阈值高于天然体魄水位（无白送免疫）');

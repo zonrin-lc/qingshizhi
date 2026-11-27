@@ -3,7 +3,8 @@
  * JS 侧数据文件不会自动跟进，游戏里跑的就是旧数据。
  * 本工具把 json 内容以 JS 字面量嵌入原 UMD 包装（全局变量名与历史文件一致），
  * 生成后用键序无关的 canon 对拍验证 require(new) 与 json 全等。
- * 用法: node sync-data-js.js [scen...]   （不带参数则处理全部五剧本）
+ * 用法: node sync-data-js.js [scen...]   （不带参数则重生全部「已有 JS 产物」的剧本；
+ *        带参数则强制生成，可用于给新剧本首次建产物）
  *
  * 2026-10-21:Lua 引擎版下线后,这条链是**唯一**的生成方向
  * (prot/lua-data/*.json → prot/*-data.js);门禁见 prot/verify-data-js.js。
@@ -12,16 +13,15 @@ const fs = require('fs');
 const path = require('path');
 const { P } = require('./paths');
 
-const MAP = {
-  lisi: { file: 'game-data.js', global: 'GAME_DATA' },
-  jingke: { file: 'jingke-data.js', global: 'JINGKE_DATA' },
-  hanxin: { file: 'hanxin-data.js', global: 'HANXIN_DATA' },
-  xiangyu: { file: 'xiangyu-data.js', global: 'XIANGYU_DATA' },
-  chensheng: { file: 'chensheng-data.js', global: 'CHENSHENG_DATA' },
-};
-
-const scens = process.argv.slice(2).filter(s => MAP[s]);
-const targets = scens.length ? scens : Object.keys(MAP);
+/* 目标集合（2026-11-26 改为动态扫描）：此前 MAP 硬编码五本，新增剧本要记得改两处清单
+ * （这里 + verify-data-js.js），漏改就静默分叉。现在命名推导与剧本全集都来自 paths.js：
+ *   · 不带参数：只重生「磁盘上已有 JS 产物」的剧本——保持「只为被 Node 测试消费的
+ *     剧本生成产物」的现状，不会替 12 本现役剧本凭空新建 7 个无人消费的文件；
+ *   · 带参数：强制生成（含首次给新剧本建产物），文件名按 <scen>-data.js 推导。 */
+const argvScens = process.argv.slice(2);
+const targets = (argvScens.length ? argvScens : P.allScenarios())
+  .map((scen) => ({ scen, ...P.scenNaming(scen) }))
+  .filter((t) => argvScens.length ? true : fs.existsSync(path.join(P.PROT, t.file)));
 
 function canon(v) {
   if (Array.isArray(v)) return '[' + v.map(canon).join(',') + ']';
@@ -38,8 +38,7 @@ function headComment(oldText) {
 }
 
 let fail = 0;
-for (const scen of targets) {
-  const { file, global: gname } = MAP[scen];
+for (const { scen, file, global: gname } of targets) {
   const jsonPath = path.join(P.PROT_LUA_DATA, scen + '.json');
   const jsPath = path.join(P.PROT, file);
   const data = JSON.parse(fs.readFileSync(jsonPath, 'utf8'));

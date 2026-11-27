@@ -27,7 +27,7 @@
 | **存档剧本身份绑定**（`scenKey` 校验，防跨剧本串档；旧档无此字段则放行） | GDD 6.4（v2.0.3 补） | `engine.js` exportSave/importSave |
 | **早退闸**（序章零代价退出须设 notflag 闸；李斯模式已推广至五剧本） | GDD 附录 D #26 · 附录 Q.7 | 五剧本 `*-data.js` 序章早退选项 `req` |
 | 结局评分公式（四维 0–100；**功业 = 权势×0.45 + 政绩×0.15 + 标记**；权重 30/30/20/20；总分允许破 100） | GDD 5.5 评分模型（v2.1.0 修订功业构成与存续权重） | `engine.js` 结局结算（gongye/cuncun/shiping/yingxiang） |
-| 评级（S/A/B/C/D 分数线，v2.1.0 **未动**） | GDD 5.5 评分模型 | 同上 |
+| 评级（中文十级词表：甲上/甲/甲下/乙上/乙/乙下/丙上/丙/丙下/丁；**前端 2026-10-26 起不展示，仅引擎内部字段与 balance-sim 诊断用**） | GDD 5.5 评分模型 · 04 章口径 #20 | 同上 |
 | **政绩经济**（卡侧供给须覆盖多章；每处语义为"建功/安民/治军/置官"） | GDD 附录 T.7 / T.8 + **附录 U.11**（v2.1.0 扩源与门槛可达性校准） | 五剧本 `*-data.js` `ACTIONS[].eff.attrs.zhengji` 与事件 `eff.attrs.zhengji`；`test-sim.js` #66 / 各剧本「政绩经济存在性」断言 |
 | 存档（v2.2.0 起为**当前时刻全量状态**（snapshot 章首快照 + live 轮次/相位/随机轨迹两件套），读档精确续玩；旧 v1 章首档兼容导入；硬核无存档；坏档清除回主页） | GDD 6.4（v2.2.0 时点修订） | `js/ui-core.js`（`loadGameSave/clearGameSave` **须显式传 scenKey**）· `engine.js` exportSave/importSave/_importLive |
 | 三难度（剧情/普通/硬核的数值与信息口径） | GDD 4.4 | 各数据文件 DIFFICULTY |

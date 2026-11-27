@@ -14,13 +14,13 @@ const fs = require('fs');
 const path = require('path');
 const { P } = require('./paths');
 
-const MAP = {
-  lisi: { file: 'game-data.js', global: 'GAME_DATA' },
-  jingke: { file: 'jingke-data.js', global: 'JINGKE_DATA' },
-  hanxin: { file: 'hanxin-data.js', global: 'HANXIN_DATA' },
-  xiangyu: { file: 'xiangyu-data.js', global: 'XIANGYU_DATA' },
-  chensheng: { file: 'chensheng-data.js', global: 'CHENSHENG_DATA' },
-};
+/* 覆盖面（2026-11-26 改为动态扫描）：此前 MAP 硬编码五本，新增剧本若带了 JS 产物
+ * 会漏出等价性校验（JSON 改了、产物没重生成就悄悄分叉，门禁却绿）。
+ * 现按「磁盘上存在 <scen>-data.js 产物」的剧本全集校验——H5 直吃 JSON，JS 产物只被
+ * Node 侧测试消费，故只为已存在产物的剧本把关；命名推导见 paths.js scenNaming。 */
+const TARGETS = P.allScenarios()
+  .map((scen) => ({ scen, ...P.scenNaming(scen) }))
+  .filter((t) => fs.existsSync(path.join(P.PROT, t.file)));
 
 /** 键序无关的规范化(与 sync-data-js.js 同一口径) */
 function canon(v) {
@@ -32,7 +32,7 @@ function canon(v) {
 }
 
 let fail = 0;
-for (const [scen, { file }] of Object.entries(MAP)) {
+for (const { scen, file } of TARGETS) {
   const jsonPath = path.join(P.PROT_LUA_DATA, scen + '.json');
   const jsPath = path.join(P.PROT, file);
   if (!fs.existsSync(jsonPath)) {
@@ -57,4 +57,4 @@ if (fail) {
   console.error('DATA-JS VERIFY: 存在分叉 —— 现役数据与生成产物不一致,已阻断。');
   process.exit(1);
 }
-console.log('DATA-JS VERIFY: 五本剧本的 JSON 与 JS 产物全部一致');
+console.log(`DATA-JS VERIFY: ${TARGETS.length} 本带 JS 产物的剧本（共 ${P.allScenarios().length} 本现役）JSON 与 JS 产物全部一致`);

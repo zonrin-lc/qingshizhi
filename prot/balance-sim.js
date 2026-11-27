@@ -10,10 +10,27 @@ function arg(name, def) {
   const i = process.argv.indexOf('--' + name);
   return i >= 0 && process.argv[i + 1] ? process.argv[i + 1] : def;
 }
+const fs = require('fs');
+const path = require('path');
 /* 多剧本：--scenario jingke|hanxin 加载对应剧本数据（默认 lisi） */
 const SCEN = arg('scenario', 'lisi');
-const DATA_FILES = { lisi: './game-data.js', jingke: './jingke-data.js', hanxin: './hanxin-data.js', xiangyu: './xiangyu-data.js', chensheng: './chensheng-data.js' };
-const D = require(DATA_FILES[SCEN] || DATA_FILES.lisi);
+/* 数据源（2026-11-26 改为动态推导 + 显式报错）：此前 `DATA_FILES[SCEN] || DATA_FILES.lisi`
+ * 对未登记剧本**静默回落到李斯**——`--scenario liuche` 会跑出一份李斯的报告并被当成刘彻的
+ * （实测输出逐字节相同）。现按 paths.js 从磁盘推导「有 JS 产物的剧本全集」，
+ * 未登记剧本直接报错退出，不再回落。 */
+const { P } = require('./paths');
+const DATA_FILES = {};
+P.allScenarios().forEach((scen) => {
+  const { file } = P.scenNaming(scen);
+  const p = path.join(__dirname, file);
+  if (fs.existsSync(p)) DATA_FILES[scen] = p;
+});
+if (!DATA_FILES[SCEN]) {
+  console.error(`未登记剧本: ${SCEN} —— 可选: ${Object.keys(DATA_FILES).join(', ')}` +
+    `\n(剧本须已生成 JS 产物: node sync-data-js.js ${SCEN})`);
+  process.exit(2);
+}
+const D = require(DATA_FILES[SCEN]);
 const E = require('./engine.js');
 
 /* 可复现随机源 */
@@ -31,6 +48,17 @@ const SEED = parseInt(arg('seed', '42'), 10);
 const SEEDS = Math.max(1, parseInt(arg('seeds', '1'), 10)); // 多 seed 扫描：--seeds N（N>1 时每策略总局数 = GAMES×N，可复现性由 SEED 派生保持）
 const DIFF = arg('diff', 'normal');
 const OUT = arg('out', null);
+
+/* ---------- 总分分桶（2026-11-26 对齐引擎实际产出） ----------
+ * 前端已于 2026-10-26 去「评级/总分」展示（h5/src/styles/gallery.css:390 注记），
+ * 引擎 buildEnding 仍照常产出 grade/total —— 它们从「产品概念」降级为「引擎内部字段」，
+ * 仅作平衡分析用。本文件此前按一套不存在的 S/A/B/C/D 词表统计，clearB 与评级分布
+ * 历来恒为 0（空转）。现按引擎真实输出的中文十级词表（engine.js buildEnding ·
+ * docs/gdd/04-数值口径.md:20 评级线）分桶：「达甲」= 甲上/甲/甲下（≥85）。
+ * ⚠ GDD 04-数值口径.md:20 与 SPEC.md:30 的「评级线」条目须同步改口径
+ *   （登记为「内部平衡诊断用分桶，前端不展示」或整条移除），此处只对齐引擎，不替文档拍板。 */
+const GRADE_ORDER = ['甲上', '甲', '甲下', '乙上', '乙', '乙下', '丙上', '丙', '丙下', '丁'];
+const GRADE_TOP = ['甲上', '甲', '甲下'];
 
 /* ---------- 策略：给定 {g, options:[{opt,locked,hist}], rng} 返回下标 ---------- */
 function unlocked(options) {
@@ -494,7 +522,12 @@ stratNames.forEach((sn, si) => {
       catch (e) { errors.push(sn + ' #' + s + ':' + i + ': ' + e.message); continue; }
       const st = stats[sn];
     st.games++;
-    if (r.ending !== 'E8') { st.clear++; if (r.grade === 'S' || r.grade === 'A' || r.grade === 'B') st.clearB++; }
+    /* 评级口径对齐（2026-11-26 修）：引擎产出的是中文十级（甲上/甲/甲下/乙上/乙/乙下/丙上/丙/丙下/丁，
+     * engine.js buildEnding · docs/gdd/04-数值口径.md:20），本文件此前却按 S/A/B/C/D 判「评级≥B」——
+     * 词表对不上，clearB（优质通关率）与下方评级分布**历来恒为 0**，是空转统计。
+     * 现以「达甲」（甲上/甲/甲下，≥85 分）定义优质通关，与 ten 级词表同源；
+     * 评级分布改按十级全档打印（不再丢信息），排序见 GRADE_ORDER。 */
+    if (r.ending !== 'E8') { st.clear++; if (GRADE_TOP.indexOf(r.grade) >= 0) st.clearB++; }
     st.sumTotal += r.total; st.sumDev += r.dev; st.sumChapter += r.chapter;
     st.devHist[r.dev] = (st.devHist[r.dev] || 0) + 1;   // v2.1.4：段位边界扰动扫描的旁证（见下方 bandscan）
     (r.bands || []).forEach(b => { st.bandHist[b] = (st.bandHist[b] || 0) + 1; });
@@ -523,7 +556,7 @@ log(`== 批量平衡模拟 ｜ 难度 ${DIFF} ｜ 每策略 ${GAMES}${SEEDS > 1 
 log('注：总分含难度系数（剧情 ×0.8 / 普通 ×1.0 / 硬核 ×1.25），跨难度比较分数与评级无意义，仅同难度内比较。');
 if (errors.length) log(`!! 引擎异常 ${errors.length} 起（详见 JSON 报告）`);
 
-log('\n—— 策略总览（通关 = 非 E8 结局；优质通关 = 非 E8 且评级≥B）——');
+log('\n—— 策略总览（通关 = 非 E8 结局；优质通关 = 非 E8 且总分达甲桶 ≥85；评级/总分前端已不展示，此处仅内部诊断）——');
 log('策略        通关率    优质通关  平均总分  平均偏离  平均终局章  最常见结局');
 stratNames.forEach(sn => {
   const s = stats[sn];
@@ -594,10 +627,10 @@ stratNames.forEach(sn => {
   const det = Object.keys(s.variants).sort((a, b) => s.variants[b] - s.variants[a]).map(v => `${v}:${s.variants[v]}`).join(' ');
   log(`${sn.padEnd(10)} ${det}`);
 });
-log('\n—— 各策略评级分布 ——');
+log('\n—— 各策略总分分桶（引擎中文十级词表；前端已去评级展示，仅内部诊断）——');
 stratNames.forEach(sn => {
   const g = stats[sn].grades;
-  log(`${sn.padEnd(10)} S:${g.S || 0} A:${g.A || 0} B:${g.B || 0} C:${g.C || 0} D:${g.D || 0}`);
+  log(`${sn.padEnd(10)} ${GRADE_ORDER.map(k => `${k}:${g[k] || 0}`).join(' ')}`);
 });
 
 /* ---------- 段位边界扰动扫描（v2.1.4 新增，GDD 附录 U.15 第二节） ----------

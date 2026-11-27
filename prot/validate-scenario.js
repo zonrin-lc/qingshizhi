@@ -99,15 +99,11 @@ scanOpts(D.RANDOM_EVENTS, 'RANDOM_EVENTS');
 (D.CORRECTIONS || []).forEach((c) => (c.options || []).forEach((o, i) => scanCond(o.req, 'CORRECTIONS/' + c.title + '[' + i + ']')));
 
 // 死 flag:req 里声明但全剧本无任何置位来源
-const declared = new Set();
-const walk = (v) => {
-  if (Array.isArray(v)) return v.forEach(walk);
-  if (v && typeof v === 'object') {
-    if (typeof v.flag === 'string') declared.add(v.flag);
-    Object.keys(v).forEach((kk) => { if (kk !== 'chance' && kk !== 'minDev') walk(v[kk]); });
-  }
-};
-walk(D.CHAPTERS.map((c) => ({ req: 0 }))); // 占位保持结构
+// (2026-11-26 修:引擎置位 flag 有三条通路——engine.js mutations 的 flag 字符串、
+//  enterEffects[].setFlags 数组、选项 eff.flags 数组;collectSet 原先只收后两种里的
+//  flags/flag,漏了 setFlags,导致李斯本 n2_attack 这类只经 setFlags 置位的 flag
+//  被误判为死 flag。原先的 declared/walk 死代码(喂的是 {req:0} 占位数组、集合从未
+//  被读取)一并删除。)
 const condKeys = [];
 const collectConds = (v) => {
   if (Array.isArray(v)) return v.forEach(collectConds);
@@ -129,6 +125,7 @@ const collectSet = (v) => {
   if (Array.isArray(v)) return v.forEach(collectSet);
   if (v && typeof v === 'object') {
     if (Array.isArray(v.flags)) v.flags.forEach((f) => setFlags.add(f));
+    if (Array.isArray(v.setFlags)) v.setFlags.forEach((f) => setFlags.add(f));   // enterEffects 置位通路
     if (typeof v.flag === 'string' && v.if !== undefined) setFlags.add(v.flag); // mutations 置位
     Object.values(v).forEach(collectSet);
   }

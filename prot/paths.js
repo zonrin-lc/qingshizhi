@@ -17,6 +17,20 @@ const P = {
   PROT_LUA_DATA: path.join(ROOT, 'prot', 'lua-data'),
 };
 
+/** 剧本 key → JS 产物文件名与全局变量名（sync-data-js / verify-data-js 共用同一推导）。
+ * 李斯是历史特例（game-data.js / GAME_DATA），其余按 <scen>-data.js / <SCEN>_DATA 推导。
+ * 这里只做**命名推导**，不决定「哪些剧本有产物」——有产物与否由磁盘上是否存在该文件判断
+ * （H5 经 @data/*.json 直吃 JSON，Node 侧测试才吃 JS 产物，故只为被测试消费的剧本生成产物）。 */
+const SCEN_SPECIAL = { lisi: { file: 'game-data.js', global: 'GAME_DATA' } };
+P.scenNaming = (scen) => SCEN_SPECIAL[scen]
+  || { file: scen + '-data.js', global: scen.toUpperCase() + '_DATA' };
+
+/** prot/lua-data 下现役全部剧本 key（扫目录，不硬编码清单） */
+P.allScenarios = () => fs.readdirSync(P.PROT_LUA_DATA)
+  .filter((f) => f.endsWith('.json'))
+  .map((f) => f.replace(/\.json$/, ''))
+  .sort();
+
 /** 相对项目根的展示路径(报错信息里更短也更可读) */
 P.rel = (p) => path.relative(ROOT, p);
 

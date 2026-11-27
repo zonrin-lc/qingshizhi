@@ -3,13 +3,13 @@
  *   章节(章首引言/教学提示/进章提示/节点异变)、关键事件(剧情+altSegs变体+选项+结算+condAttrs条件附文)、
  *   抉择卡、常规行动(进取/守成/保身/兑换 的卡面+结算)、随机事件、危机事件(plots/death/qingsuan)、
  *   历史修正、结局太史公曰(含变体)、附录(难度说明/成就表/词条)。
- * 用法: node export-script-md.js [scen...]   （不带参数则导出全部五剧本）
+ * 用法: node export-script-md.js [scen...]   （不带参数则导出全部十二剧本）
  */
 const fs = require('fs');
 const path = require('path');
 const { P } = require('./paths');
 
-const ALL = ['lisi', 'jingke', 'hanxin', 'xiangyu', 'chensheng'];
+const ALL = ['lisi', 'jingke', 'hanxin', 'xiangyu', 'chensheng', 'huoqubing', 'liguang', 'liuche', 'wangmang', 'wangzhaojun', 'huatuo', 'dongfangshuo'];
 const scens = process.argv.slice(2).filter(s => ALL.includes(s));
 const targets = scens.length ? scens : ALL;
 
