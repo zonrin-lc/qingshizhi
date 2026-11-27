@@ -48,26 +48,30 @@ CLAUDE.md
 # 本地打包产物(发布用 zip 有 160MB+,不入库)
 h5/release/
 
-# 本机 npm install 出来的 Windows 壳与原生绑定
-# (仓库里留的是容器构建用的 linux-x64 那套,win32 只在本地跑构建用)
-h5/node_modules/.bin/*.cmd
-h5/node_modules/.bin/*.ps1
-h5/node_modules/@rolldown/binding-win32-*/
-h5/node_modules/lightningcss-win32-*/
+# 测试台架的运行期输出(UTF-8 报告/临时 profile),npm 可重跑
+h5/tests/.report/
+
+# ---- 2026-11-26 仓库瘦身(git rm --cached) ----
+# 设计原稿/效果图/立绘原件/配音原声/主题曲(约 1.1 GB)不入库:
+#   构建吃的是 h5/src/assets/ 里的成品(webp 等,1847 文件,仍在库内),克隆后
+#   npm run build 与全套浏览器验收不受影响;仅 h5/tools/build-*.py 资产管线
+#   无法重跑(它们读 assets/ 原件,见 README-ASSETS.md 既有说明)。
+# ⚠ 必须根锚定(/assets/):不带斜杠的 assets/ 会连 h5/src/assets/ 一起忽略。
+/assets/
+
+# node_modules 一律不入库(npm 可重装;此前为容器构建预装 linux-x64 原生绑定
+# 而入库 1144 文件/57 MB,win32 壳部分忽略、linux 部分入库的口径取消——
+# 容器构建改由 npm ci 现装)
+h5/node_modules/
+h5-xiaomi/node_modules/
+.lua-runner/node_modules/
 
 # ---- 2026-10-26 整理:不需 git 同步的本地内容 ----
 # 小米快游戏 spike 试验(含 149MB hybrid.apk 与整份 rpk/node_modules,超 GitHub 单文件上限)
 h5/xiaomi-spike/
-# 本地 Lua 跑子的依赖(npm 可重装)
-.lua-runner/node_modules/
 # 会话上传的参考图 / 调试截图
 _uploads/
 shots/
 # agent skill junction(install-skills 生成的本地链接,换机无效)
 .agents/
 .opencode/
-# h5-xiaomi 同 h5 策略:win32 壳与绑定不入库
-h5-xiaomi/node_modules/.bin/*.cmd
-h5-xiaomi/node_modules/.bin/*.ps1
-h5-xiaomi/node_modules/@rolldown/binding-win32-*/
-h5-xiaomi/node_modules/lightningcss-win32-*/

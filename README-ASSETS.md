@@ -5,12 +5,12 @@
 
 ## ⚠️ `assets/` 目录不在 Git 版本库里
 
-2026-10-14 起,`assets/`(721.7 MB / 4,743 个文件)已加入 `.gitignore`。
-**本机文件完好保留**,只是不再进版本控制。
+2026-10-14 起计划排除,2026-11-26 起实际执行(`git rm --cached` + `.gitignore` `/assets/`,
+根锚定,不影响 `h5/src/assets/` 里的成品)。
+**本机文件完好保留**,只是不再进版本控制。tracked 文件数 8231 → 3694。
 
 **为什么**:同步到 GitHub 时,包含 `assets/` 的推送要传 1.16 GiB 的 git pack,
 实测走本地代理传输 26 分钟后被远端拒绝(`index-pack failed`,连接被截断)。
-排除后仓库约 73 MB,一次推送即可完成。
 
 **代价 —— 克隆下来的仓库缺什么**:
 - `h5/tools/build-assets.py`(webp 资产管线)、`build-audio.py`(BGM 转码)、
@@ -20,6 +20,10 @@
 **不缺什么**:`h5/src/assets/` 里的**图像**成品(webp,约 11.7 MB)照常入库,
 所以克隆后 `npm run build` 与全套浏览器验收(`npm run test:browser`)
 都能直接跑通,页面版式也完整。
+
+**⚠️ 历史体积仍在**:`git rm --cached` 只影响后续提交,`.git` 历史里的历史版本
+(3.06 GiB pack)不会自动缩小。要真正瘦身需 `git filter-repo` 重写历史 + 强推,
+属破坏性操作,另行决策;日常克隆/拉取仍会下载全部历史。
 
 ## ⚠️ 转码音频同样不在 Git 版本库里
 
