@@ -117,6 +117,23 @@
   transition: width 0.5s ease;
 }
 
+/* ---------- 收集榜入口行(2026-11-24):图鉴解锁数 + 容器榜页按钮 ---------- */
+.galrank {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-sm);
+  padding-top: var(--sp-xs);
+  border-top: 1px solid var(--line-soft);
+}
+.galrank__n {
+  font-size: var(--fs-cap);
+  letter-spacing: 0.08em;
+}
+.galrank__btn {
+  flex: none;
+}
+
 /* ---------- 印章收集(图标 + n/m;五印 + 归隐/江湖/富家共八枚,四列两行) ---------- */
 .galseals {
   display: grid;
@@ -438,8 +455,8 @@
     display: flex;
     flex-direction: column;
   }
-  .gallery .saves__thumbs {
-    flex-direction: row;
+  /* 2026-11-25:横排规则落在朝代行上(外层 .saves__thumbs 是纵向堆叠,见 save.css) */
+  .gallery .saves__dynrow {
     flex-wrap: nowrap;
     /* 与存档页同口径:容器与立绘区同宽,缩略图两端对齐分布 */
     justify-content: space-between;
@@ -478,6 +495,10 @@
   }
   .galstat__n {
     font-size: 1.2rem;
+  }
+  /* 收集榜入口行:内衬随 galpanel 一起收窄 */
+  .galrank {
+    padding-top: 2px;
   }
   .galseals {
     gap: 2px var(--sp-xs);

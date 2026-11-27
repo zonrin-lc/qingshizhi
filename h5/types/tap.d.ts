@@ -93,11 +93,72 @@ interface TapRewardedVideoAd {
   onError(cb: (err: { errCode?: number; errMsg?: string }) => void): void;
 }
 
+/**
+ * 排行榜(2026-11-24 接入,game/leaderboard.ts 使用)。
+ * 服务端榜单经 MCP 创建并发布;客户端 submitScores 上报、openLeaderboard 打开容器榜页。
+ * 注意回调形态是 callback.{onSuccess,onFailure},与云存档的 success/fail 不同。
+ */
+interface TapLeaderboardManager {
+  submitScores(opts: {
+    scores: Array<{ leaderboardId: string; score: number }>;
+    callback?: {
+      onSuccess?: (res?: unknown) => void;
+      onFailure?: (code: number, msg: string) => void;
+    };
+  }): void;
+  openLeaderboard(opts: {
+    leaderboardId: string;
+    /** 公开榜固定 'public' */
+    collection?: string;
+    callback?: {
+      onSuccess?: () => void;
+      onFailure?: (code: number, msg: string) => void;
+    };
+  }): void;
+}
+
+/**
+ * 分享(2026-11-25 接入,game/share.ts 使用)。
+ * 模版经 MCP 创建并审核通过;客户端 showShareboard 拉起分享面板,
+ * onShareMessage 监听分享结果。setShareboardHidden 只影响容器用户菜单
+ * 里的分享面板,不影响 API 拉起的面板。
+ * 接收 sceneParam:getEnterOptionsSync 冷/热启动通用(≥1.7.0)。
+ */
+interface TapShareboardOpts {
+  /** 服务端模版代码(template_code) */
+  templateId: string;
+  /** 自定义场景参数(可选;接收方经生命周期接口拿回) */
+  sceneParam?: string;
+  success?: (res?: unknown) => void;
+  fail?: (err: { errMsg?: string }) => void;
+}
+
+interface TapShareMessageOpts {
+  /** 分享成功;channel 为分享渠道(可能缺省) */
+  success?: (res: { channel?: string }) => void;
+  fail?: (err: { errMsg?: string }) => void;
+}
+
+interface TapEnterOptions {
+  query?: { sceneParam?: string } & Record<string, unknown>;
+}
+
 interface TapGlobal {
+  /** 拉起分享面板(模版需已审核通过) */
+  showShareboard?(opts: TapShareboardOpts): void;
+  /** 容器用户菜单里分享面板的显隐(false=显示);不影响 API 拉起 */
+  setShareboardHidden?(opts: { hidden: boolean; success?: () => void; fail?: (err: { errMsg?: string }) => void }): void;
+  /** 监听分享结果(全局挂一次;offShareMessage 取消) */
+  onShareMessage?(opts: TapShareMessageOpts): void;
+  offShareMessage?(): void;
+  /** 启动参数(冷/热启动通用,≥1.7.0):经分享卡片进入时 query.sceneParam 有值 */
+  getEnterOptionsSync?(): TapEnterOptions;
   env: { USER_DATA_PATH: string };
   login(opts?: TapCallbackOpts<TapLoginRes>): void;
   getCloudSaveManager(): TapCloudSaveManager;
   getFileSystemManager(): TapFileSystemManager;
+  /** 排行榜(可选:容器外/旧容器为 undefined,业务侧特性探测后再调) */
+  getLeaderboardManager?(): TapLeaderboardManager;
   /** 激励视频(可选:容器外为 undefined,业务侧特性探测后再调) */
   createRewardedVideoAd?(opts: { adUnitId: string }): TapRewardedVideoAd;
   /** 退后台/回前台(广告看门狗冻结计时用) */

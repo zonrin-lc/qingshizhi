@@ -142,7 +142,9 @@ function readAutos(): AutoStore {
     if (dropped) quarantine(AUTO_KEY, raw);
     return store;
   } catch {
-    quarantine(AUTO_KEY, localStorage.getItem(AUTO_KEY) ?? '');
+    // 解析失败:把原文隔离出去再当空库。隔离里的 getItem 也要包 try ——
+    // 极端环境(策略禁写)下连读取都会抛,不能让它逃出 readAutos 砸了存档页
+    try { quarantine(AUTO_KEY, localStorage.getItem(AUTO_KEY) ?? ''); } catch { /* 连读取都被禁:当空库处理 */ }
     return {};
   }
 }
@@ -297,8 +299,8 @@ function readStash(): StashStore {
     if (dropped) quarantine(STASH_KEY, raw);
     return store;
   } catch {
-    // 同 readAutos:解析失败/形状非法先把原始串隔离到 .broken 键,再当空处理
-    quarantine(STASH_KEY, localStorage.getItem(STASH_KEY) ?? '');
+    // 同 readAutos:隔离里的 getItem 同样要包 try(策略禁写的环境下读取也会抛)
+    try { quarantine(STASH_KEY, localStorage.getItem(STASH_KEY) ?? ''); } catch { /* 连读取都被禁:当空库处理 */ }
     return {};
   }
 }

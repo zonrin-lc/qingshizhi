@@ -2,7 +2,7 @@
  * 青史图鉴:各剧本结局达成情况一览。
  *
  * 版式(2026-10-17 对齐存档页):标题 + 金线;左栏大立绘卡(封面 + 金线外框 +
- * 卡底名签/年代/结局进度)+ 5 枚缩略图切换剧本;右栏顶部是跨剧本聚合(收集总览
+ * 卡底名签/年代/结局进度)+ 朝代分桶缩略图切换剧本;右栏顶部是跨剧本聚合(收集总览
  * 与印章收集,纯文字),其下是「当前选中剧本」的结局卡片列表(已达成实线卡 /
  * 未达成虚线卡,同尺寸;列表内部滚动,页面本体固定)。已达成卡可点击,弹出该结局
  * 的结算详情(次数/太史公曰)。
@@ -10,37 +10,26 @@
  * 数据 = 剧本 ENDINGS 定义(惰性加载,与入局同一条管线)+ collection.ts 的
  * 跨局达成记录(localStorage)。未达成的结局只留谜面,不剧透名字与赞文。
  *
- * 五个剧本 JSON 在这里会全部按需下载(聚合统计需要总量,与首屏瘦身是 trade-off):
+ * 全部剧本 JSON 在这里会按需下载(聚合统计需要总量,与首屏瘦身是 trade-off):
  * 图鉴页本来就是「我要看全部剧本」的场景,且 loadScenario 有缓存,
  * 入过局的剧本不再重复下载。
  */
-import { backBtn, brandLogo, btn, divider, el, lbl, openDialog } from './kit';
+import { backBtn, brandLogo, btn, divider, el, lbl, openDialog, toast } from './kit';
 import { SCENARIOS, loadScenario, type ScenarioMeta } from '../data/scenarios';
 import { endingRecords, type EndingRec } from '../game/collection';
+import { collectionScore, leaderboardAvailable, openBoard } from '../game/leaderboard';
 import { stripGloss } from '../game/gloss';
 import { buildEndingHints } from '../game/hints';
 import type { ScenarioData } from '../../types/scenario';
 import { SEALS, sealImg } from '../data/seals';
+import { coverOf } from '../data/covers';
+import { dynastyThumbs } from './dynthumbs';
 import imgFrame from '../assets/save/frame.webp';
-import coverLisi from '../assets/cover/lisi.webp';
-import coverJingke from '../assets/cover/jingke.webp';
-import coverHanxin from '../assets/cover/hanxin.webp';
-import coverXiangyu from '../assets/cover/xiangyu.webp';
-import coverChensheng from '../assets/cover/chensheng.webp';
 
 export interface GalleryPage {
   root: HTMLElement;
   destroy(): void;
 }
-
-/** 剧本封面(与存档页同一份) */
-const COVERS: Record<string, string> = {
-  lisi: coverLisi,
-  jingke: coverJingke,
-  hanxin: coverHanxin,
-  xiangyu: coverXiangyu,
-  chensheng: coverChensheng,
-};
 
 interface Entry {
   key: string;
@@ -84,14 +73,22 @@ export function renderGalleryPage(host: HTMLElement, onBack: () => void): Galler
   const portraitSlot = el('div', 'gallery__portrait');
   side.append(portraitSlot);
 
-  const thumbs = el('div', 'saves__thumbs');
-  side.append(thumbs);
+  // 缩略图按朝代分桶(2026-11-25,见 ui/dynthumbs.ts),选中态由 drawSel 里的 mark 归位
+  const switcher = dynastyThumbs({
+    selected: selKey,
+    onPick: (key) => {
+      if (key === selKey) return;
+      selKey = key;
+      drawSel();
+    },
+  });
+  side.append(switcher.root);
 
   // ---------- 右栏:聚合条 + 选中剧本分节 ----------
   const main = el('div', 'gallery__main');
   body.append(main);
 
-  // 聚合条:收集总览 + 印章收集(跨五剧本,不随切换变化;纯文字,不出图)
+  // 聚合条:收集总览 + 印章收集(跨剧本,不随切换变化;纯文字,不出图)
   const aggr = el('div', 'gallery__aggr');
   main.append(aggr);
 
@@ -109,6 +106,27 @@ export function renderGalleryPage(host: HTMLElement, onBack: () => void): Galler
   statRow.append(statBig, statOf, statTrack);
   stat.append(statRow);
   overview.append(stat);
+  // 收集榜入口行(2026-11-24):左「图鉴解锁 N」+ 右「收 集 榜」打开容器榜页。
+  // 仅容器内(tap.getLeaderboardManager 可用)渲染;容器外整行不出现。
+  if (leaderboardAvailable()) {
+    const rankRow = el('div', 'galrank');
+    rankRow.append(lbl(`图鉴解锁 ${collectionScore()}`, 'galrank__n u-dim'));
+    const rankBtn = btn('收 集 榜', {
+      variant: 'ghost',
+      cls: 'galrank__btn',
+      onClick: () => {
+        const b = rankBtn as HTMLButtonElement;
+        if (b.disabled) return;
+        b.disabled = true;
+        void openBoard().then((ok) => {
+          b.disabled = false;
+          if (!ok) toast(root, '排行榜暂未开启,稍后再试');
+        });
+      },
+    });
+    rankRow.append(rankBtn);
+    overview.append(rankRow);
+  }
   aggr.append(overview);
 
   // 印章收集:五印 + 归隐/江湖/富家,四列两行,图标 + n/m(纯文字)
@@ -217,9 +235,8 @@ export function renderGalleryPage(host: HTMLElement, onBack: () => void): Galler
   // 页面销毁后迟到的 resolve 不许再往里写(与 main.ts 的 navToken 同思路)
   let alive = true;
 
-  // 每本加载结果缓存:entries 供右栏渲染与聚合统计,thumbCnt 供缩略图小字
+  // 每本加载结果缓存:entries 供右栏渲染与聚合统计
   const cache = new Map<string, Entry[] | null>();
-  const thumbCnt = new Map<string, HTMLElement>();
 
   /** 重画立绘卡 + 缩略图选中态 + 右栏分节(切剧本/数据到达时调用) */
   const drawSel = (): void => {
@@ -230,10 +247,8 @@ export function renderGalleryPage(host: HTMLElement, onBack: () => void): Galler
     // 立绘卡(复用存档页 saves__portrait 一套样式)
     portraitSlot.replaceChildren(portrait(meta, entries));
 
-    // 缩略图选中态
-    for (const t of Array.from(thumbs.querySelectorAll<HTMLElement>('.stab'))) {
-      t.classList.toggle('is-on', t.dataset.key === selKey);
-    }
+    // 缩略图选中态(朝代签自动切到选中本所在桶)
+    switcher.mark(selKey);
 
     // 右栏分节
     const sec = el('section', 'galsec');
@@ -258,29 +273,18 @@ export function renderGalleryPage(host: HTMLElement, onBack: () => void): Galler
     secSlot.replaceChildren(sec);
   };
 
-  // 缩略图:封面小图 + 隐藏计数小字(供测试读取,与存档页 stab__cnt 同口径)
+  // 缩略图计数小字(供测试读取,与存档页 stab__cnt 同口径),落地前占位 —/—
+  const thumbCnt = new Map<string, HTMLElement>();
   for (const sc of SCENARIOS) {
-    const tab = el('button', 'stab') as HTMLButtonElement;
-    tab.type = 'button';
-    tab.title = sc.name;
-    tab.dataset.key = sc.key;
-    const img = el('img', 'stab__img') as HTMLImageElement;
-    img.src = COVERS[sc.key] ?? '';
-    img.alt = sc.protag;
-    img.draggable = false;
-    const cnt = lbl('—/—', 'stab__cnt');
-    thumbCnt.set(sc.key, cnt);
-    tab.append(img, cnt);
-    tab.addEventListener('click', () => {
-      if (sc.key === selKey) return;
-      selKey = sc.key;
-      drawSel();
-    });
-    thumbs.append(tab);
+    const t = switcher.thumbs.get(sc.key);
+    if (t) {
+      t.cnt.textContent = '—/—';
+      thumbCnt.set(sc.key, t.cnt);
+    }
   }
   drawSel();
 
-  // 五本全部按需加载;每到一本:缓存条目、刷缩略图计数,若是当前选中本则重画右栏
+  // 全部剧本按需加载;每到一本:缓存条目、刷缩略图计数,若是当前选中本则重画右栏
   const loaded = SCENARIOS.map((sc) =>
     loadScenario(sc.key).then((data) => {
       if (!alive) return null;
@@ -297,7 +301,7 @@ export function renderGalleryPage(host: HTMLElement, onBack: () => void): Galler
     }),
   );
 
-  // 五本全部加载完后一次性算聚合统计(总量/达成量/五印分布)
+  // 全部加载完后一次性算聚合统计(总量/达成量/五印分布)
   void Promise.all(loaded).then((results) => {
     if (!alive) return;
     const all = results.filter((r): r is Entry[] => !!r);
@@ -330,7 +334,7 @@ export function renderGalleryPage(host: HTMLElement, onBack: () => void): Galler
 function portrait(meta: ScenarioMeta, entries: Entry[] | null | undefined): HTMLElement {
   const card = el('div', 'saves__portrait');
   const cover = el('img', 'saves__cover') as HTMLImageElement;
-  cover.src = COVERS[meta.key] ?? '';
+  cover.src = coverOf(meta.key);
   cover.alt = meta.protag;
   cover.draggable = false;
   const frame = el('img', 'saves__frame') as HTMLImageElement;

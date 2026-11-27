@@ -39,18 +39,9 @@ import {
 import { injectCollection } from './game/collection';
 import { preloadAds } from './game/ads';
 import { initTapCloud, isTapEnv, requestExit as requestAppExit } from './game/tapcloud';
+import { initLeaderboard } from './game/leaderboard';
+import { initShare, peekShareParam } from './game/share';
 import { btn, el, lbl, toast as kitToast } from './ui/kit';
-
-/**
- * 引擎侧还有没有下一章。
- *
- * 判据与 prot/engine.js 的 nextChapter() 一致(chapterIdx+1 < CHAPTERS.length):
- * 末章结算页之后没有下一章,这一局就算走完了。
- * whyCannotSave 在 game/saves.ts(本轮不改那个文件),所以在调用点自己判。
- */
-function hasNextChapter(g: Game): boolean {
-  return g.chapterIdx + 1 < g.d.CHAPTERS.length;
-}
 
 /** 引擎导出面自检 */
 function checkEngineSurface(): string[] {
@@ -228,10 +219,10 @@ async function start(shell: ReturnType<typeof buildShell>): Promise<void> {
     if (g.phase === 'ending' || whyCannotSave(g)) { leave(); return; }
     // 末章结算(引擎 phase==='summary')且引擎已经没有下一章了:这一局其实走完了,
     // 再写自动档会让「继续旅程」把一局**已通关**的进度当未完成的一局重载。
-    // 引擎侧 whyCannotSave 在 game/saves.ts(那个文件本轮不改),所以在调用点判:
-    // 判据与引擎的 nextChapter() 一致(见 hasNextChapter)。
+    // 判据走引擎的 hasNextChapter()(纯谓词;nextChapter() 带副作用会推进章节,
+    // 此前这里手抄引擎判据,引擎一改就会静默漂移 —— 2026-11-27 改为直接调用)。
     // 中间章的结算页仍有下一章,照常写档 —— 那是一局进行到一半的正常存档。
-    if (g.phase === 'summary' && !hasNextChapter(g)) { leave(); return; }
+    if (g.phase === 'summary' && !g.hasNextChapter()) { leave(); return; }
     if (s0.roundNo < SAVE_MIN_ROUND) { leave(); return; }
     if (autoCount(curKey) < AUTO_MAX) {
       const r = saveAuto(g, curKey, g.d.SCENARIO.name, { roundNo: s0.roundNo, ui: s0.collectHistory() });
@@ -552,7 +543,23 @@ async function start(shell: ReturnType<typeof buildShell>): Promise<void> {
     if (r.changed && menuPage && !session) goMenu();
   });
 
+  // TapTap 排行榜(2026-11-24):图鉴收集榜。同步挂收藏监听 —— 必须在上面
+  // 云对账可能写档(importCollectionBundle)之前完成,那批写入也要触发上报。
+  // 容器外整个 no-op,只留 __QS_RANK__ 诊断挂钩。
+  initLeaderboard();
+
+  // TapTap 分享(2026-11-25):主菜单/结局页「分 享」入口 + 容器菜单分享面板;
+  // 分享成功一句 toast;容器外 no-op(入口不渲染),只留 __QS_SHARE__ 诊断挂钩。
+  initShare({ onShared: () => { try { toast('青史已传 · 静候友人落笔'); } catch { /* 外壳未就绪 */ } } });
+
   goMenu();
+
+  // 经分享卡片进入(2026-11-25):一句来源提示,不自动跳页 —— 去哪由玩家定
+  const shareFrom = peekShareParam();
+  if (shareFrom?.scen) {
+    const meta = getScenario(shareFrom.scen);
+    if (meta) toast(`自分享而来：友人在「${meta.name}」留了一笔${shareFrom.name ? `「${shareFrom.name}」` : '青史'}`);
+  }
 }
 
 if (document.readyState === 'loading') {

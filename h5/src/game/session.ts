@@ -18,6 +18,8 @@ import { nextFrame as scheduleFrame } from './raf';
 import { clearAutos, listStashEntries, removeStash, type SecRec, type SecTag } from './saves';
 import { recordEnding, saveCollection } from './collection';
 import { sealImg } from '../data/seals';
+import { shareAvailable, shareEnding } from './share';
+import { mountDice, type DiceRisk } from '../ui/dice';
 import { adPointEnabled, getLastAdError, getLastAdOutcome, showRewardedAd, type AdPoint } from './ads';
 
 /** 右栏要显示的属性(Lua 版「身外」那一组) */
@@ -119,6 +121,8 @@ export class Session {
   /** 统一登记的一次性帧任务(共享调度器):dispose 时一次性清掉。
    *  这些任务是「下一帧做一次」的排版/动画起步动作,离场后还在跑就会写旧对局的壳 */
   private frames = new Set<() => void>();
+  /** PixiJS 掷骰画布的销毁回调:dispose/clearMain 时统一销毁,防 GL 资源泄漏 */
+  private diceApps = new Set<() => void>();
   /** 会话是否已离场:离场后不再登记新的延时回调
    *  (requestAnimationFrame 等异步入口可能在 dispose 之后才跑) */
   private disposed = false;
@@ -246,6 +250,8 @@ export class Session {
     // 一次性帧任务也清掉:共享调度器里不能留着旧对局排的帧
     for (const c of this.frames) c();
     this.frames.clear();
+    for (const d of this.diceApps) d();
+    this.diceApps.clear();
     this.liveSec = null;
     this.disposed = true;
     this.main.removeEventListener('pointerdown', this.onSkipPointer);
@@ -665,6 +671,8 @@ export class Session {
     // 换页前必须先把正在进行的渐显收掉,否则它的定时器会往新页里
     // 继续塞上一章的段落
     this.skipReveal();
+    for (const d of this.diceApps) d();
+    this.diceApps.clear();
     clear(this.main);
     this.storyEl = null;
     // 卷轴整页重建:旧的活小节已经不在文档里,别留着过期引用
@@ -1624,9 +1632,12 @@ export class Session {
   /** 险招骰点动画:先快速翻滚假骰点约 0.9s,再落定真实结果(对齐 Lua showSettle 摇骰)。
    * 硬核难度隐去数字只摇 🎲(hideAttrs 数值口径);纯视觉,不动引擎。
    * ok 传入险招结果:落定音后,败者再补一声低鼓(2026-10-20 音效)。 */
-  private diceTitle(host: HTMLElement, finalText: string, ok?: boolean): void {
+  private diceTitle(host: HTMLElement, finalText: string, ok?: boolean, risk?: DiceRisk): void {
+    const wrap = el('div', 'dice-wrap');
+    host.append(wrap);
+    this.diceApps.add(mountDice(wrap, risk ?? null));
     const lab = lbl('', 'u-warn u-strong dice-rolling');
-    host.append(lab);
+    wrap.append(lab);
     sfx.play('dice-roll');
     const hide = this.game.diff.hideAttrs;
     const t0 = performance.now();
@@ -1915,6 +1926,21 @@ export class Session {
     if (prog) body.append(lbl(`累计达成${prog.rec.c}回`, 'galdetail__meta u-dim'));
 
     const btnRow = el('div', 'overlay__row');
+    // 分享(2026-11-25):仅容器内渲染;sceneParam 带剧本/结局,接收方可溯源
+    if (shareAvailable()) {
+      btnRow.append(btn('分 享', {
+        variant: 'ghost',
+        cls: 'ending__share',
+        onClick: () => {
+          void shareEnding({
+            scen: this.scenKey,
+            ending: e.variant ? `${e.id}:${e.variant}` : e.id,
+            name: e.name,
+            seal: e.seal,
+          });
+        },
+      }));
+    }
     btnRow.append(btn('返 回 主 页', {
       variant: 'primary',
       onClick: () => {
@@ -2116,7 +2142,7 @@ export class Session {
       // 剧情与结果之间一道金线分层(2026-10-14 拍板)
       host.body.append(el('div', 'rule'));
       if (title) {
-        if (r.risk) this.diceTitle(host.body, title, !r.failed);
+        if (r.risk) this.diceTitle(host.body, title, !r.failed, r.risk as DiceRisk);
         else host.body.append(lbl(title, 'u-warn u-strong'));
       }
       host.body.append(this.prose(r.text));
@@ -2226,7 +2252,7 @@ export class Session {
     this.clearDock();
     // 剧情与结果之间一道金线分层
     host.body.append(el('div', 'rule'));
-    if (r.risk) this.diceTitle(host.body, this.game.riskTitle(r), !r.failed);
+    if (r.risk) this.diceTitle(host.body, this.game.riskTitle(r), !r.failed, r.risk as DiceRisk);
     host.body.append(this.prose(r.text));
     this.sealHead(host.head, host.body, optText, r.changes);
     this.choiceHost = null;
@@ -2280,7 +2306,7 @@ export class Session {
       // 题签渐入:飞卡落定后标题先浮出,正文再逐行来
       head?.classList.add('is-enter');
       // 险招优先亮骰点(对齐 Lua:卡名让位给 riskTitle),带摇骰动画
-      if (r.risk) this.diceTitle(body, this.game.riskTitle(r), !r.failed);
+      if (r.risk) this.diceTitle(body, this.game.riskTitle(r), !r.failed, r.risk as DiceRisk);
       const items: HTMLElement[] = [this.prose(r.text)];
 this.revealSegs(body, items, () => {
           if (token !== this.settleToken) return;

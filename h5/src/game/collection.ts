@@ -15,6 +15,27 @@ const key = (scenId: string): string => `qingshi.col.v1.${scenId}`;
 /** 副副本键(2026-10-24 加):主键被容器清理/写坏时还能捞回来 */
 const bakKey = (scenId: string): string => `qingshi.col.bak.v1.${scenId}`;
 
+/* ---------- 变动通知(2026-11-24 加,排行榜用) ----------
+ * 任何一条写收藏的路径(本局写回/结局记录/云包导入合并)成功后广播一次,
+ * 排行榜模块订阅后按频控上报分数。放这里而不是各自调用点,避免漏触发。 */
+type CollectionListener = (scenId: string) => void;
+const listeners: CollectionListener[] = [];
+
+/** 订阅收藏变动;返回退订函数 */
+export function onCollectionChanged(cb: CollectionListener): () => void {
+  listeners.push(cb);
+  return () => {
+    const i = listeners.indexOf(cb);
+    if (i >= 0) listeners.splice(i, 1);
+  };
+}
+
+function emitChanged(scenId: string): void {
+  for (const cb of listeners) {
+    try { cb(scenId); } catch { /* 监听器异常不许砸写档 */ }
+  }
+}
+
 /** 单条结局达成记录。键为 'E1' 或 'E1:wuyan'(变体) */
 export interface EndingRec {
   /** 结局名(变体取变体名) */
@@ -124,6 +145,8 @@ function write(scenId: string, col: Collection): boolean {
   } catch (e) {
     if (!ok) console.warn('[青史志] 收藏写入失败(副副本):', e instanceof Error ? e.message : e);
   }
+  // 写成功才广播(2026-11-24):写失败时数据没落地,排行榜不该按内存新值上报
+  if (ok) emitChanged(scenId);
   return ok;
 }
 

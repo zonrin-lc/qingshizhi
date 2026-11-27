@@ -62,8 +62,10 @@ export default defineConfig({
     sourcemap: true,
     // engine.js 走内置 CJS 处理;数据是 JSON,不需要额外处理
     commonjsOptions: { include: [/prot[\\/]engine\.js$/] },
-    // 当前一次性打进 5 份剧本数据(约 700KB)。P6 做按需加载时会降下来,
-    // 届时可移除本项。
+    // 2026-11-26 更正:P6 的按需加载已落地——h5/src/data/scenarios.ts 对 12 本剧本
+    // 全部走动态 import,构建产物是 12 个独立分片(各 100–156KB),首屏 index.js
+    // 并不含剧本数据。本项不再是「等按需加载落地后移除」的临时项,
+    // 而是服务于 index.js 本身(约 694KB,含 PixiJS)的超限警告阈值。
     chunkSizeWarningLimit: 1024,
   },
 });

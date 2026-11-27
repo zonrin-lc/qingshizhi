@@ -19,6 +19,7 @@
 import { el, lbl, btn, closeDialog, openDialog, toast } from './kit';
 import { getLatestAuto, DIFF_LABEL } from '../game/saves';
 import { sfx } from '../game/sfx';
+import { shareAvailable, shareGeneral } from '../game/share';
 
 import titleImg from '../assets/lua/title-calligraphy.webp';
 import logoIconImg from '../assets/lua/logo-icon.webp';
@@ -185,7 +186,8 @@ export function renderMenu(host: HTMLElement, act: MenuActions): MenuPage {
   enter.addEventListener('click', act.onStart);
   entry.append(enter);
 
-  // 横排次级项:存 档 ｜ 图 鉴 ｜ 设 置 ｜ 退 出
+  // 横排次级项:存 档 ｜ 图 鉴 ｜ [分 享] ｜ 设 置 ｜ 退 出
+  // 「分 享」仅容器内渲染(2026-11-25):容器外没有 tap.showShareboard,入口不出现
   const subnav = el('div', 'menu__subnav');
   const mkSub = (text: string, enabled: boolean, onClick?: () => void, cls = '') => {
     const it = el('button', `menu__item menu__item--sub ${cls}`.trim());
@@ -205,6 +207,7 @@ export function renderMenu(host: HTMLElement, act: MenuActions): MenuPage {
     mkSub('存 档', act.hasSaves(), act.onSaves),
     sep(),
     mkSub('图 鉴', true, act.onGallery),
+    ...(shareAvailable() ? [sep(), mkSub('分 享', true, () => { void shareGeneral(); }, 'menu__item--share')] : []),
     sep(),
     mkSub('设 置', true, act.onSettings),
     sep(),

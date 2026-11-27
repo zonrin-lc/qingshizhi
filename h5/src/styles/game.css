@@ -1142,3 +1142,13 @@
   display: inline-block;
   animation: dice-land 0.42s var(--ease-ink);
 }
+.dice-wrap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.dice-canvas {
+  width: 64px;
+  height: 64px;
+  flex: none;
+}

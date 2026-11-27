@@ -3,7 +3,7 @@
  *
  * 版式对齐 assets/image/save/ 参考素材(2026-10-16 第三次拍板):
  * - 左栏:选中剧本的大立绘(封面图 + save-frame 金线外框),
- *   卡底叠人物名/年代/状态行;下方 5 枚缩略图切换剧本(替代旧选项卡)
+ *   卡底叠人物名/年代/状态行;下方缩略图按朝代分桶切换剧本(ui/dynthumbs.ts)
  * - 右栏:save-bar 摘要条(剧本名 + 硬核提示 + 存档计数 + 最远进度);
  *   有档时 6 条槽位(save-slot/save-slot-empty 底图),无档时 save-guide 引导卡;
  *   最底部暂存区(标题复用摘要条剧名样式)
@@ -22,20 +22,9 @@ import {
 } from '../game/saves';
 import { endingRecords } from '../game/collection';
 import { SCENARIOS, type ScenarioMeta } from '../data/scenarios';
+import { coverOf } from '../data/covers';
+import { dynastyThumbs } from './dynthumbs';
 import imgFrame from '../assets/save/frame.webp';
-import coverLisi from '../assets/cover/lisi.webp';
-import coverJingke from '../assets/cover/jingke.webp';
-import coverHanxin from '../assets/cover/hanxin.webp';
-import coverXiangyu from '../assets/cover/xiangyu.webp';
-import coverChensheng from '../assets/cover/chensheng.webp';
-
-const COVERS: Record<string, string> = {
-  lisi: coverLisi,
-  jingke: coverJingke,
-  hanxin: coverHanxin,
-  xiangyu: coverXiangyu,
-  chensheng: coverChensheng,
-};
 
 export interface SavePageOpts {
   /** 当前对局所属剧本 key;有值时进页默认过滤到该剧本 */
@@ -99,26 +88,21 @@ function fillBody(root: HTMLElement, host: HTMLElement, o: SavePageOpts): void {
   const left = el('div', 'saves__left');
   if (meta) left.append(portraitCard(meta, entries.map((e) => e.slot)));
 
-  const thumbs = el('div', 'saves__thumbs');
-  for (const sc of SCENARIOS) {
-    const cnt = counts.get(sc.key) ?? 0;
-    // 保留 stab/stab__cnt 类名:存档链路测试据此找页签与计数
-    const tab = el('button', 'stab' + (sc.key === filterKey ? ' is-on' : ''));
-    tab.type = 'button';
-    tab.title = sc.name;
-    const img = el('img', 'stab__img') as HTMLImageElement;
-    img.src = COVERS[sc.key] ?? '';
-    img.alt = sc.protag;
-    img.draggable = false;
-    tab.append(img, lbl(`${cnt} 个档`, 'stab__cnt'));
-    tab.addEventListener('click', () => {
-      if (sc.key === filterKey) return;
-      filterKey = sc.key;
+  // 缩略图按朝代分桶(2026-11-25,见 ui/dynthumbs.ts);fillBody 每次重建,
+  // 选中态由组件按 filterKey 归位
+  const switcher = dynastyThumbs({
+    selected: filterKey,
+    onPick: (key) => {
+      if (key === filterKey) return;
+      filterKey = key;
       fillBody(root, host, o);
-    });
-    thumbs.append(tab);
+    },
+  });
+  for (const sc of SCENARIOS) {
+    const t = switcher.thumbs.get(sc.key);
+    if (t) t.cnt.textContent = `${counts.get(sc.key) ?? 0} 个档`;
   }
-  left.append(thumbs);
+  left.append(switcher.root);
 
   // ---------- 右栏:摘要条 + 槽位/引导卡 + 暂存 ----------
   const right = el('div', 'saves__right');
@@ -150,7 +134,7 @@ function fillBody(root: HTMLElement, host: HTMLElement, o: SavePageOpts): void {
 function portraitCard(meta: ScenarioMeta, slots: Slot[]): HTMLElement {
   const card = el('div', 'saves__portrait');
   const cover = el('img', 'saves__cover') as HTMLImageElement;
-  cover.src = COVERS[meta.key] ?? '';
+  cover.src = coverOf(meta.key);
   cover.alt = meta.protag;
   cover.draggable = false;
   const frame = el('img', 'saves__frame') as HTMLImageElement;

@@ -148,8 +148,39 @@
 .saves__thumbs {
   flex: none;
   display: flex;
+  flex-direction: column;
+  gap: var(--sp-xs);
+}
+/* 朝代签(2026-11-25,汉七本开卷后缩略图按朝代分桶):一列剧本以上才出现,
+   楷体小字 + 选中朱砂底线 */
+.saves__dyntabs {
+  display: flex;
+  gap: var(--sp-lg);
+  justify-content: center;
+}
+.saves__dyntab {
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  padding: 0 0.2rem 2px;
+  font-family: var(--font-kai);
+  font-size: 0.95rem;
+  color: var(--ink-soft);
+  border-bottom: 2px solid transparent;
+}
+.saves__dyntab.is-on {
+  color: var(--ink-heavy);
+  font-weight: 700;
+  border-bottom-color: var(--zhu);
+}
+/* 一朝一行;七本的桶放不下整行时靠 flex 收缩匀开(aspect-ratio 随行宽等比降) */
+.saves__dynrow {
+  display: flex;
   gap: var(--sp-xs);
   justify-content: space-between;
+}
+.saves__dynrow[hidden] {
+  display: none;
 }
 .stab {
   position: relative;
@@ -478,17 +509,20 @@
   /* 缩略图在 25% 窄栏内单行横排,放不下横向滑(换行会把立绘卡挤扁);
      五次拍板:容器宽度与立绘区同宽,缩略图两端对齐分布;
      顶部内衬 4px 给朱点(右上凸出 3px)留位,左右内衬 3px 给末位朱点留位;
-     七次拍板:滚到末位不出现滚动条(scrollbar 隐藏,位移交给 padding) */
+     七次拍板:滚到末位不出现滚动条(scrollbar 隐藏,位移交给 padding);
+     2026-11-25:横排规则落在朝代行(.saves__dynrow)上,外层保持纵向堆叠 */
   .saves__thumbs {
     width: 100%;
-    flex-direction: row;
+    padding: 4px 3px 0;
+  }
+  .saves__dynrow {
+    width: 100%;
     flex-wrap: nowrap;
     justify-content: space-between;
     overflow-x: auto;
-    padding: 4px 3px 0;
     scrollbar-width: none;
   }
-  .saves__thumbs::-webkit-scrollbar {
+  .saves__dynrow::-webkit-scrollbar {
     display: none;
   }
   /* 缩略图缩小(2026-10-19 四次拍板:再降一档) */

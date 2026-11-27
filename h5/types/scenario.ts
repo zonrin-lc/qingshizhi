@@ -320,6 +320,8 @@ export interface Game {
   riskTitle(r: unknown): string;
   canBacktrack(): boolean;
   backtrack(): boolean;
+  /** 还有没有下一章(纯谓词;nextChapter() 带副作用会推进章节,只判断时用这个) */
+  hasNextChapter(): boolean;
   /* ---------- 激励视频点位(2026-10-25;播广告归 UI 层 ads.ts,引擎只出受理口径与计数) ---------- */
   /** 广告点位计数(随档存取;回溯/续命的快照恢复不重置) */
   _ads: AdsCounter;

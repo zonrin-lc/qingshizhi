@@ -90,7 +90,11 @@ async function startDevServer() {
   const vite = path.join(H5, 'node_modules', 'vite', 'bin', 'vite.js');
   if (!fs.existsSync(vite)) throw new Error(`找不到 vite:${vite}(先 npm install)`);
   const port = await freePort();
-  const proc = spawn(process.execPath, [vite, '--port', String(port), '--strictPort', '--host', '127.0.0.1'], {
+  // --force(2026-11-02):与 package.json 的 dev 脚本对齐。
+  // optimizeDeps 对 alias 到仓库内文件的 @engine 不按内容失效,引擎一旦改动,
+  // 不带 --force 的临时 server 会继续服务 node_modules/.vite 里的旧预打包
+  // (实测:引擎新增方法后,dev 入局即 TypeError 白屏,dist 构建却全绿)。
+  const proc = spawn(process.execPath, [vite, '--port', String(port), '--strictPort', '--host', '127.0.0.1', '--force'], {
     cwd: H5, stdio: 'ignore',
   });
   const url = `http://127.0.0.1:${port}/`;
@@ -182,9 +186,14 @@ async function startDevServer() {
       }))()`, returnByValue: true }, sessionId);
     const gm = probe2.result.value;
 
+    // 未捕获异常走 Runtime.exceptionThrown(不进 Log 域)——此前只听 Log,
+    // 入局即崩的 TypeError 被报成「控制台错误: 无」,根因完全隐形。
     const errs = c.events
-      .filter((e) => e.method === 'Log.entryAdded' && e.params.entry.level === 'error')
-      .map((e) => e.params.entry.text);
+      .filter((e) => (e.method === 'Log.entryAdded' && e.params.entry.level === 'error')
+        || e.method === 'Runtime.exceptionThrown')
+      .map((e) => (e.method === 'Runtime.exceptionThrown'
+        ? (e.params.exceptionDetails.exception?.description || e.params.exceptionDetails.text)
+        : e.params.entry.text));
 
     console.log('主菜单:', JSON.stringify(menu));
     console.log('选择页:', JSON.stringify(sel));
