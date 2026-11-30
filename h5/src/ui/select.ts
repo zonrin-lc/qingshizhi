@@ -15,11 +15,10 @@
  */
 import type { DiffKey, ScenarioData } from '../../types/scenario';
 import { loadScenario, prefetch, SCENARIOS, DIFFICULTIES, type ScenarioEntry } from '../data/scenarios';
-import { lockReason } from '../game/collection';
+import { coverOf } from '../data/covers';
 import { nextFrame } from '../game/raf';
-import { backBtn, brandLogo, btn, closeDialog, el, lbl, openDialog, toast, vText } from './kit';
+import { backBtn, brandLogo, el, lbl, vText } from './kit';
 import { sfx } from '../game/sfx';
-import { adPointEnabled, getLastAdError, getLastAdOutcome, showRewardedAd } from '../game/ads';
 import { renderTeaser } from './teaser';
 import { createWheel, type WheelHandle } from './wheel';
 
@@ -31,11 +30,6 @@ import archSong from '../assets/lua/arch-song.webp';
 import archMing from '../assets/lua/arch-ming.webp';
 import scenPlate from '../assets/lua/scen-plate.webp';
 import vortexImg from '../assets/lua/vortex-gold.webp';
-import coverLisi from '../assets/cover/lisi.webp';
-import coverJingke from '../assets/cover/jingke.webp';
-import coverHanxin from '../assets/cover/hanxin.webp';
-import coverXiangyu from '../assets/cover/xiangyu.webp';
-import coverChensheng from '../assets/cover/chensheng.webp';
 
 /** 与 Lua home.lua 的 DYNASTIES 一致;秦五本、汉七本(2026-10-25 开卷) */
 const DYNASTIES = [
@@ -55,56 +49,13 @@ const ARCH: Record<string, string> = {
   秦: archQin, 汉: archHan, 唐: archTang, 宋: archSong, 明: archMing,
 };
 
-/** 剧本封面(带水墨背景),按剧本 key 取 */
-const COVERS: Record<string, string> = {
-  lisi: coverLisi,
-  jingke: coverJingke,
-  hanxin: coverHanxin,
-  xiangyu: coverXiangyu,
-  chensheng: coverChensheng,
-};
+/** 剧本封面:统一走 data/covers.ts 的 coverOf(2026-11-28;此前本文件私抄一份,汉七本全是「立绘待补」) */
 
 const DIFF_NAMES: Record<DiffKey, string> = {
   story: '剧情',
   normal: '普通',
   hardcore: '硬核',
 };
-
-/* ---------- 提前开卷(2026-10-25 激励视频,点位6) ---------- */
-/** 借卷记录:localStorage「qingshi.borrow.v1」= { [scenKey]: 'YYYY-MM-DD'(借出的自然日) } */
-const BORROW_KEY = 'qingshi.borrow.v1';
-
-function readBorrows(): Record<string, string> {
-  try {
-    const raw = localStorage.getItem(BORROW_KEY);
-    if (!raw) return {};
-    const v: unknown = JSON.parse(raw);
-    if (!v || typeof v !== 'object' || Array.isArray(v)) return {};
-    const out: Record<string, string> = {};
-    for (const [k, d] of Object.entries(v)) if (typeof d === 'string') out[k] = d;
-    return out;
-  } catch { return {}; }
-}
-
-/** 今天本地日期串(YYYY-MM-DD):当日同剧本只放一次 */
-function todayStr(): string {
-  const d = new Date();
-  const mm = String(d.getMonth() + 1).padStart(2, '0');
-  const dd = String(d.getDate()).padStart(2, '0');
-  return `${d.getFullYear()}-${mm}-${dd}`;
-}
-
-function borrowedToday(scenKey: string): boolean {
-  return readBorrows()[scenKey] === todayStr();
-}
-
-function markBorrowed(scenKey: string): void {
-  try {
-    const all = readBorrows();
-    all[scenKey] = todayStr();
-    localStorage.setItem(BORROW_KEY, JSON.stringify(all));
-  } catch { /* 存不进去不拦入局 */ }
-}
 
 export interface SelectResult {
   scenario: ScenarioEntry;
@@ -162,55 +113,6 @@ export function renderSelectPage(
     if (enterLblEl) enterLblEl.textContent = on ? '正在展卷…' : '开始';
   };
 
-  /**
-   * 提前开卷弹窗(2026-10-25 激励视频,点位6):未解锁剧本点「开始」时弹出。
-   * 主按钮「观 碟 借 卷」:看完广告 → 记当日借卷 → 原样放行入局;
-   * 没播出来(noshow)恢复按钮可重试并 toast 透出原因;中途关闭(early)按放弃。
-   * 与 menu.ts 退出确认同口径:深色蒙版 + panel-scroll--summary + openDialog 无障碍。
-   */
-  const showBorrowOffer = (reason: string): void => {
-    sfx.play('dialog');
-    const scenKey = curKey;
-    const ov = el('div', 'overlay overlay--dim');
-    const box = el('div', 'overlay__box overlay__box--scroll panel-scroll--summary');
-    box.append(
-      lbl('借 卷 一 观', 'overlay__title u-kai u-strong'),
-      lbl(reason, 'overlay__body'),
-      lbl('史馆通融：观一碟往事，可借卷入局一游。今日此卷只借一次，不留永久开卷。', 'overlay__body'));
-    const row = el('div', 'overlay__row');
-    const yes = btn('观 碟 借 卷', { variant: 'primary' }) as HTMLButtonElement;
-    const no = btn('作 罢', { variant: 'ghost' });
-    yes.addEventListener('click', () => {
-      yes.disabled = true;
-      yes.textContent = '观碟中…';
-      void showRewardedAd('unlock').then((ok) => {
-        if (!ov.isConnected) return;
-        if (ok) {
-          markBorrowed(scenKey);
-          closeDialog(ov);
-          sfx.play('enter');
-          const s = SCENARIOS.find((x) => x.key === scenKey);
-          if (s) onEnter({ scenario: s, diff: curDiff });
-          return;
-        }
-        if (getLastAdOutcome() === 'noshow') {
-          yes.disabled = false;
-          yes.textContent = '观 碟 借 卷';
-          toast(root, `碟片未能播映(${getLastAdError() || '请稍后再试'}),可再试一次`);
-          return;
-        }
-        // early:玩家中途合上碟片,按放弃处理
-        closeDialog(ov);
-      });
-    });
-    no.addEventListener('click', () => closeDialog(ov));
-    row.append(yes, no);
-    box.append(row);
-    ov.append(box);
-    root.append(ov);
-    openDialog(ov, box, { focus: yes, onClose: () => closeDialog(ov) });
-  };
-
   // ---------- 顶栏:左返回(罗盘,挂 .select 根,脱出 seltop 流)| 右标题 ----------
   const top = el('div', 'seltop');
   // .pageback 相对最近的定位祖先(.select)定位;挂进 seltop 会与其 top:3vh 双重偏移
@@ -248,7 +150,7 @@ export function renderSelectPage(
     card.setAttribute('role', 'button');
     card.tabIndex = 0;
     // 封面:带水墨背景的完整立绘(2026-10-14 拍板,不再用白底抠图)
-    const src = COVERS[s.key];
+    const src = coverOf(s.key);
     if (src) {
       const img = el('img', 'scard2__img') as HTMLImageElement;
       img.src = src;
@@ -270,10 +172,12 @@ export function renderSelectPage(
       if (s.key === curKey) return;
       // 未解锁的剧本也允许选中预览(2026-10-20 拍板):拦截放在「开始」入局时
       curKey = s.key;
-      curDiffTab = null;
       prefetch(s.key);
       syncSelection();
-      syncDiffUI();
+      // 难度名/注释留给 syncDiff 异步刷新(2026-11-29 修抖动):
+      // 原先这里先清空 curDiffTab 再 syncDiffUI,提示文字瞬间变空、高度塌缩,
+      // 数据回来又撑开,难度行就抖一次。保留旧文案直到新数据到达,肉眼无感
+      // (各剧本的难度名/说明本就一致)。
       void syncDiff();
     };
     card.addEventListener('click', pick);
@@ -332,6 +236,9 @@ export function renderSelectPage(
       cardEls.push({ s, card });
       stage.append(card);
     }
+    // 缩起卡数 = 总数-1,写进 CSS 变量供 --collapsedW 算式使用(2026-11-29:
+    // 汉 7 本时写死 ÷4 会溢出,最右两张卡被裁掉)
+    scenGroup.style.setProperty('--nc', String(Math.max(1, cardEls.length - 1)));
 
     // 横排条:难度胶囊(每枚自带注释) + 入局漩涡,排在卡条下方(2026-10-15 拍板)。
     const drawer = el('div', 'seldrawer');
@@ -371,20 +278,8 @@ export function renderSelectPage(
     enterLblEl = enter.querySelector('.selenter__lbl') as HTMLElement;
     enter.addEventListener('click', () => {
       if (entering) return;
-      // 开放限制(2026-10-20 拍板):点「开始」入局时校验,未解锁弹 toast 拦下
-      const reason = lockReason(curKey);
-      if (reason) {
-        // 提前开卷(2026-10-25 激励视频,点位6):未解锁剧本可「借卷一观」,
-        // 看完广告放行开局一次,当日同剧本只放一次,不永久解锁;
-        // 广告入口关闭或今日已借过时维持原 toast,与接入前逐位一致。
-        if (adPointEnabled('unlock') && !borrowedToday(curKey)) {
-          showBorrowOffer(reason);
-          return;
-        }
-        sfx.play('fail');
-        toast(root, reason, true);
-        return;
-      }
+      // 剧本无开卷限制(2026-11-29 拍板):全部剧本直接可入,
+      // 原「上一剧本解锁 3 个结局 + 借卷广告(点位6)」的拦截已摘除
       sfx.play('enter');
       const s = SCENARIOS.find((x) => x.key === curKey);
       if (s) onEnter({ scenario: s, diff: curDiff });

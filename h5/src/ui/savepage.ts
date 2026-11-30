@@ -3,8 +3,8 @@
  *
  * 版式对齐 assets/image/save/ 参考素材(2026-10-16 第三次拍板):
  * - 左栏:选中剧本的大立绘(封面图 + save-frame 金线外框),
- *   卡底叠人物名/年代/状态行;下方缩略图按朝代分桶切换剧本(ui/dynthumbs.ts)
- * - 右栏:save-bar 摘要条(剧本名 + 硬核提示 + 存档计数 + 最远进度);
+ *   卡底叠人物名/年代;下方缩略图按朝代分桶切换剧本(ui/dynthumbs.ts)
+ * - 右栏:save-bar 摘要条(剧本名 + 硬核提示 + 存档计数);
  *   有档时 6 条槽位(save-slot/save-slot-empty 底图),无档时 save-guide 引导卡;
  *   最底部暂存区(标题复用摘要条剧名样式)
  * - 按钮底图:btn-gold(读取/主按钮) / btn-plain(删除/次按钮)
@@ -20,7 +20,6 @@ import { backBtn, brandLogo, btn, closeDialog, el, lbl, openDialog } from './kit
 import {
   AUTO_MAX, DIFF_LABEL, STASH_MAX, fmtRound, fmtTime, listAutoEntries, listStashEntries, removeAuto, removeStash, type Slot,
 } from '../game/saves';
-import { endingRecords } from '../game/collection';
 import { SCENARIOS, type ScenarioMeta } from '../data/scenarios';
 import { coverOf } from '../data/covers';
 import { dynastyThumbs } from './dynthumbs';
@@ -86,7 +85,7 @@ function fillBody(root: HTMLElement, host: HTMLElement, o: SavePageOpts): void {
 
   // ---------- 左栏:立绘卡 + 缩略图 ----------
   const left = el('div', 'saves__left');
-  if (meta) left.append(portraitCard(meta, entries.map((e) => e.slot)));
+  if (meta) left.append(portraitCard(meta));
 
   // 缩略图按朝代分桶(2026-11-25,见 ui/dynthumbs.ts);fillBody 每次重建,
   // 选中态由组件按 filterKey 归位
@@ -130,8 +129,9 @@ function fillBody(root: HTMLElement, host: HTMLElement, o: SavePageOpts): void {
   root.insertBefore(body, root.querySelector('.brandcorner'));
 }
 
-/** 左栏立绘卡:封面铺底 + 金线外框,卡底叠人物名/年代/状态行 */
-function portraitCard(meta: ScenarioMeta, slots: Slot[]): HTMLElement {
+/** 左栏立绘卡:封面铺底 + 金线外框,卡底只叠人物名/年代
+ *  (2026-11-28 拍板:状态行「N 个存档 · 结局 X/Y · 最远」撤掉,卡面只留名签) */
+function portraitCard(meta: ScenarioMeta): HTMLElement {
   const card = el('div', 'saves__portrait');
   const cover = el('img', 'saves__cover') as HTMLImageElement;
   cover.src = coverOf(meta.key);
@@ -146,41 +146,9 @@ function portraitCard(meta: ScenarioMeta, slots: Slot[]): HTMLElement {
   plate.append(
     lbl(meta.protag.split('').join(' '), 'saves__name u-kai'),
     lbl(`${meta.era} · ${meta.chapters} 章`, 'saves__era'),
-    statusLine(meta, slots),
   );
   card.append(cover, frame, plate);
   return card;
-}
-
-/**
- * 状态行:空=「尚无存档 · 推荐首局」;有=「N 个存档 · 结局 X/Y · 最远 章名」。
- *
- * 窄屏(横屏手机)只放得下一行小字,「最远 章名」那段让给摘要条(那边也有),
- * 这里留「N 个存档 · 结局 X/Y」—— 结局进度是玩家最在意的一行,不能整行藏掉
- * (2026-10-21 修:原先窄屏整行 display:none,「结局 X/Y」在手机上彻底消失)。
- */
-function statusLine(meta: ScenarioMeta, slots: Slot[]): HTMLElement {
-  const node = el('p', 'txt saves__status');
-  if (slots.length === 0) {
-    node.append(el('span', 'saves__status-full', '尚无存档 · 推荐首局'));
-    return node;
-  }
-  const reached = Object.keys(endingRecords(meta.id)).length;
-  const far = furthest(slots);
-  node.append(
-    el('span', 'saves__status-full', `${slots.length} 个存档 · 结局 ${reached}/${meta.endings} · 最远 ${far}`),
-    el('span', 'saves__status-mini', `${slots.length} 个存档 · 结局 ${reached}/${meta.endings}`),
-  );
-  return node;
-}
-
-/** 最远进度:chapterIdx 最大的那一条的章题 */
-function furthest(slots: Slot[]): string {
-  let best: Slot | undefined;
-  for (const s of slots) {
-    if (!best || s.chapterIdx > best.chapterIdx) best = s;
-  }
-  return best?.chapterTitle ?? '—';
 }
 
 /**
@@ -197,7 +165,9 @@ function slotSub(s: Slot): HTMLElement {
     `${s.chapterTitle}${fmtRound(s.roundNo) ? ` · ${fmtRound(s.roundNo)}` : ''} · `,
     'slot__ch',
   );
-  const age = lbl(`年龄 ${s.age ?? '—'} · `, 'slot__age');
+  // 内联段必须 span(2026-11-28 拍板:PC 端两段各成一行)——lbl 产物是 <p> 块,
+  // 嵌进去会把题签行撑成每段一行
+  const age = el('span', 'slot__age', `年龄 ${s.age ?? '—'} · `);
   const bt = el('span', 'slot__bt');
   const unlimited = s.backtracksLeft < 0;
   bt.append(
@@ -209,7 +179,7 @@ function slotSub(s: Slot): HTMLElement {
   return line;
 }
 
-/** 右栏顶部摘要条:剧本名 + 硬核提示 | 存档计数 + 最远进度 */
+/** 右栏顶部摘要条:剧本名 + 硬核提示 | 存档计数(2026-11-28 拍板:撤掉「最远」段) */
 function summaryBar(meta: ScenarioMeta, slots: Slot[]): HTMLElement {
   const bar = el('div', 'saves__bar');
   const l = el('div', 'saves__barl');
@@ -219,9 +189,6 @@ function summaryBar(meta: ScenarioMeta, slots: Slot[]): HTMLElement {
   );
   const r = el('div', 'saves__barr');
   r.append(lbl('存 档', 'saves__barcap'), lbl(`${slots.length} / ${AUTO_MAX}`, 'saves__barnum u-kai'));
-  if (slots.length > 0) {
-    r.append(lbl('最 远', 'saves__barcap'), lbl(furthest(slots), 'saves__barfar u-kai'));
-  }
   bar.append(l, r);
   return bar;
 }
@@ -230,7 +197,7 @@ function summaryBar(meta: ScenarioMeta, slots: Slot[]): HTMLElement {
  *  只保留难度(2026-10-19 拍板);PC 端 textContent 与旧版逐字一致,显示不变 */
 function slotTitle(s: Slot): HTMLElement {
   const t = lbl('', 'slot__title');
-  t.append(lbl(`${s.scenName} · `, 'slot__scen'), lbl(DIFF_LABEL[s.diffKey], 'slot__diff'));
+  t.append(el('span', 'slot__scen', `${s.scenName} · `), el('span', 'slot__diff', DIFF_LABEL[s.diffKey]));
   return t;
 }
 

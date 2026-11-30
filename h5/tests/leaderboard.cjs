@@ -11,10 +11,10 @@
  * 预置图鉴:lisi(gloss 2 + ach 1 + endings 1)+ jingke(ach 2)= 6 分。
  *
  * 两组场景:
- * A. 无 mock(普通浏览器):__QS_RANK__ 在、score 可算,图鉴页没有收集榜入口行
+ * A. 无 mock(普通浏览器):__QS_RANK__ 在、score 可算,主菜单没有「榜 单」入口
  *    —— 降级不砸页面
  * B. 有 mock:启动补报一次(6 分)→ 无重复上报 → 图鉴变动后再报一次(7 分)→
- *    open() 开榜页 → 图鉴页有入口行(文案带最新分数),点按钮再开一次榜
+ *    open() 开榜页 → 主菜单有「榜 单」入口(2026-11-28 由图鉴页迁入),点按钮再开一次榜
  */
 const { withPage, report, sleep } = require('./lib/harness.cjs');
 
@@ -88,6 +88,7 @@ async function runA() {
     checks.push(['容器外 report() 不炸', await evaluate(`(() => {
       try { window.__QS_RANK__.report(); return true; } catch (e) { return false; }
     })()`)]);
+    checks.push(['容器外:主菜单没有「榜 单」入口', await evaluate(`!document.querySelector('.menu__item--rank')`)]);
 
     checks.push(['图鉴页能打开', await evaluate(OPEN_GALLERY)]);
     let inGallery = false;
@@ -97,7 +98,7 @@ async function runA() {
     }
     checks.push(['图鉴页已渲染', inGallery]);
     await sleep(300);
-    checks.push(['容器外:没有收集榜入口行', await evaluate(`!document.querySelector('.galrank')`)]);
+    checks.push(['容器外:图鉴页没有收集榜入口行(已迁主菜单)', await evaluate(`!document.querySelector('.galrank')`)]);
 
     const errs = consoleErrors();
     checks.push(['控制台无错误', errs.length === 0, errs.join(' / ')]);
@@ -153,22 +154,21 @@ async function runB() {
       log.opens.length === 1 && log.opens[0].leaderboardId === LEADERBOARD_ID && log.opens[0].collection === 'public',
       JSON.stringify(log.opens));
 
-    // 图鉴页入口行:文案带最新分数,点按钮再开一次榜
-    add('主菜单点进图鉴页', await evaluate(OPEN_GALLERY));
+    // 主菜单「榜 单」入口(2026-11-28 由图鉴页迁入,跟在「图 鉴」后):点按钮再开一次榜
     let hasBtn = false;
     for (let i = 0; i < 40 && !hasBtn; i += 1) {
-      hasBtn = await evaluate(`!!document.querySelector('.galrank__btn')`);
+      hasBtn = await evaluate(`!!document.querySelector('.menu__item--rank')`);
       if (!hasBtn) await sleep(100);
     }
-    add('图鉴页有收集榜入口行', hasBtn);
-    const rankText = await evaluate(`(document.querySelector('.galrank__n') || {}).textContent || ''`);
-    add('入口行显示最新图鉴解锁数(7)', rankText.includes('7'), rankText);
-    await evaluate(`(() => { document.querySelector('.galrank__btn').click(); return true; })()`);
+    add('主菜单有「榜 单」入口', hasBtn);
+    const rankText = await evaluate(`(document.querySelector('.menu__item--rank') || {}).textContent || ''`);
+    add('入口文案为「榜 单」', /榜\s*单/.test(rankText), rankText);
+    await evaluate(`(() => { document.querySelector('.menu__item--rank').click(); return true; })()`);
     await sleep(400);
     log = await evaluate('window.__RANKLOG__');
     add('点入口按钮再开一次榜', log.opens.length === 2, `opens=${log.opens.length}`);
     add('打开失败后按钮恢复可点(成功路径同理)', await evaluate(
-      `document.querySelector('.galrank__btn').disabled === false`,
+      `document.querySelector('.menu__item--rank').disabled === false`,
     ));
 
     const errs = consoleErrors();

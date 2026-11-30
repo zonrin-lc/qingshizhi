@@ -3,7 +3,7 @@
  *
  * 版式:整页水墨山水底(湖舟松竹,左右留白在中轴);自上而下——
  *   中央柔光层 → 组合主 logo(花纹 + 竖排书法 + 朱印,保留原有组合)→
- *   存档进度胶囊(继续旅程)→ 朱红大按钮「入 局」→ 横排次级项(存档/图鉴/设置/退出)。
+ *   存档进度胶囊(继续旅程)→ 朱红大按钮「入 局」→ 横排次级项(存档/图鉴/[榜单]/[分享]/设置/退出)。
  * 不要题签行、卷脚行与底部渐隐带。
  *
  * 「退出游戏」是真退出(2026-10-16 拍板):确认后由 onExit 请求容器杀进程 /
@@ -20,6 +20,7 @@ import { el, lbl, btn, closeDialog, openDialog, toast } from './kit';
 import { getLatestAuto, DIFF_LABEL } from '../game/saves';
 import { sfx } from '../game/sfx';
 import { shareAvailable, shareGeneral } from '../game/share';
+import { leaderboardAvailable, openBoard } from '../game/leaderboard';
 
 import titleImg from '../assets/lua/title-calligraphy.webp';
 import logoIconImg from '../assets/lua/logo-icon.webp';
@@ -186,7 +187,7 @@ export function renderMenu(host: HTMLElement, act: MenuActions): MenuPage {
   enter.addEventListener('click', act.onStart);
   entry.append(enter);
 
-  // 横排次级项:存 档 ｜ 图 鉴 ｜ [分 享] ｜ 设 置 ｜ 退 出
+  // 横排次级项:存 档 ｜ 图 鉴 ｜ [榜 单] ｜ [分 享] ｜ 设 置 ｜ 退 出
   // 「分 享」仅容器内渲染(2026-11-25):容器外没有 tap.showShareboard,入口不出现
   const subnav = el('div', 'menu__subnav');
   const mkSub = (text: string, enabled: boolean, onClick?: () => void, cls = '') => {
@@ -203,10 +204,25 @@ export function renderMenu(host: HTMLElement, act: MenuActions): MenuPage {
     return it;
   };
   const sep = () => el('span', 'menu__subnav-sep');
+  // 「榜 单」(2026-11-28 拍板,由图鉴页收集榜入口迁入,跟「图 鉴」后):仅容器内
+  // (tap.getLeaderboardManager 可用)渲染,打开容器收集榜页;打开期间防连点。
+  let rankItem: HTMLButtonElement | null = null;
+  if (leaderboardAvailable()) {
+    const openRank = (): void => {
+      if (!rankItem || rankItem.disabled) return;
+      rankItem.disabled = true;
+      void openBoard().then((ok) => {
+        if (rankItem) rankItem.disabled = false;
+        if (!ok) toast(root, '排行榜暂未开启,稍后再试');
+      });
+    };
+    rankItem = mkSub('榜 单', true, openRank, 'menu__item--rank') as HTMLButtonElement;
+  }
   subnav.append(
     mkSub('存 档', act.hasSaves(), act.onSaves),
     sep(),
     mkSub('图 鉴', true, act.onGallery),
+    ...(rankItem ? [sep(), rankItem] : []),
     ...(shareAvailable() ? [sep(), mkSub('分 享', true, () => { void shareGeneral(); }, 'menu__item--share')] : []),
     sep(),
     mkSub('设 置', true, act.onSettings),

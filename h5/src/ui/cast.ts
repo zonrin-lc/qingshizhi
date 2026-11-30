@@ -7,7 +7,7 @@
  * 数据侧完全复用 prot 的 ⟦词条⟧ 标记,没有另造一套「谁出场」的元数据。
  *
  * 两套图:
- * - 圆像 src/assets/char/*.webp(33 张,来自原型,头肩取景)
+ * - 圆像 src/assets/char/*.webp(28 张,来自原型,头肩取景;五位主角的旧版圆像已删,统一回退大立绘)
  * - 大立绘 src/assets/portrait/*.webp(68 张,本仓库 assets/image/portraits 转)
  * 圆像缺图时用大立绘顶(cover + 上方取景,CSS 已按全身图裁头肩);
  * 大立绘缺图的角色(liubang/jibu)只有圆像,点了开词条、不切换大立绘。

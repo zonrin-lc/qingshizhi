@@ -351,7 +351,7 @@
       "backtrack": -1,
       "lethal": false,
       "hideAttrs": false,
-      "desc": "数值全可见，无限回溯，危机增长放缓，不会致死"
+      "desc": "数值全可见，无限回溯"
     },
     "normal": {
       "n": "普通",
@@ -371,7 +371,7 @@
       "backtrack": 0,
       "lethal": true,
       "hideAttrs": true,
-      "desc": "危机×1.2，无回溯，属性仅以状态词显示"
+      "desc": "危机×1.2，无回溯"
     }
   },
   "SCENARIO": {

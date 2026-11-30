@@ -194,23 +194,21 @@ ${COMMON}
   return { log, firstTitle, firstBtns, adTitle, adBtns, duringDisabled, done, thirdTitle };
 })()`;
 
-/* ---------- 流程 C:提前开卷(点位6,选剧本页借卷) ---------- */
+/* ---------- 流程 C:直接开卷(开卷限制已于 2026-11-29 取消,点位6 退役) ----------
+ * 保留此流程只为给流程 D 备一局荆轲;断言「无拦截直接入局」。 */
 const PROBE_UNLOCK = `(async () => {
   const sleep = ms => new Promise(r => setTimeout(r, ms));
   const q = s => document.querySelector(s), qa = s => [...document.querySelectorAll(s)];
   // 主菜单 → 选择页
   q('.menu__item--start').click(); await sleep(700);
   const cards = qa('.scard2');
-  // 第二本(荆轲):本 profile 里李斯只解锁了 1 个结局(E8),开卷条件(3 个不同结局)不满足 → 必锁
+  // 第二本(荆轲):开卷限制已取消,任何剧本都应直接可入
   const target = cards[1];
   const name = (target.textContent || '').replace(/\\s+/g, '');
   target.click(); await sleep(400);
   q('.selenter').click(); await sleep(400);
-  const ov = q('.select .overlay');
-  const title = ov ? ((ov.querySelector('.overlay__title') || {}).textContent || '') : null;
-  const yes = ov ? ov.querySelector('.btn--primary') : null;
-  const yesText = yes ? (yes.textContent || '').trim() : null;
-  if (yes) yes.click();
+  // 不应出现任何拦截弹窗/锁提示
+  const blocked = !!q('.select .overlay') || (document.body.textContent || '').includes('尚未开卷');
   const t0 = performance.now();
   let entered = false;
   while (performance.now() - t0 < 9000) {
@@ -218,8 +216,7 @@ const PROBE_UNLOCK = `(async () => {
     await sleep(150);
   }
   const scen = entered ? window.__QS__.game.d.SCENARIO.id : null;
-  const borrowed = JSON.parse(localStorage.getItem('qingshi.borrow.v1') || '{}');
-  return { name, title, yesText, entered, scen, borrowed };
+  return { name, blocked, entered, scen };
 })()`;
 
 /* ---------- 流程 D:应急之财(点位4,接在流程 C 的荆轲局里) ---------- */
@@ -333,20 +330,17 @@ withPage(async ({ evaluate, load, enterGame, consoleErrors }) => {
     ['本章额度尽后不再弹窗', b.thirdTitle === null],
   ]);
 
-  // 流程 C:提前开卷(再开一页,回主菜单走选择页)
+  // 流程 C:直接开卷(再开一页,回主菜单走选择页)
   await load();
   const cu = await evaluate(PROBE_UNLOCK);
-  console.log('\n=== C 提前开卷 ===');
-  console.log('  目标剧本: ' + cu.name + ' ｜ 弹窗: ' + cu.title + ' ｜ 主按钮: ' + cu.yesText);
-  console.log('  入局: ' + cu.scen + ' ｜ 借卷记录: ' + JSON.stringify(cu.borrowed));
-  const okC = report('点位6 提前开卷', [
-    ['锁定剧本弹出「借卷一观」', typeof cu.title === 'string' && cu.title.includes('借')],
-    ['主按钮是「观碟借卷」', typeof cu.yesText === 'string' && cu.yesText.includes('碟')],
-    ['看完假广告放行入局', cu.entered === true && cu.scen === 'jingke'],
-    ['当日借卷已记录(localStorage)', !!(cu.borrowed && cu.borrowed.jingke)],
+  console.log('\n=== C 直接开卷(限制已取消) ===');
+  console.log('  目标剧本: ' + cu.name + ' ｜ 入局: ' + cu.scen);
+  const okC = report('开卷限制取消', [
+    ['无任何拦截弹窗/锁提示', cu.blocked === false],
+    ['直接入局荆轲', cu.entered === true && cu.scen === 'jingke'],
   ]);
 
-  // 流程 D:应急之财(接在流程 C 借来的荆轲局里)
+  // 流程 D:应急之财(接在流程 C 开好的荆轲局里)
   const d = await evaluate(PROBE_CAIFU);
   console.log('\n=== D 应急之财 ===');
   if (d.fail) console.log('  [fail] ' + d.fail);

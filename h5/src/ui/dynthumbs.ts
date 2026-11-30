@@ -2,10 +2,15 @@
  * 朝代分桶缩略图切换(存档页/图鉴页共用,2026-11-25)。
  *
  * 汉七本开卷后剧本到了十二本,一排放不下;缩略图按朝代分桶,
- * 顶部朝代签(秦/汉,随数据自动出现)切桶,一次只显一桶。
+ * 顶部朝代签(秦/汉,随数据自动出现)切桶,一次只显一桶;
+ * 切签同时选中该朝第一本(2026-11-28 拍板),调用方整页跟着换。
  *
  * 非当前桶的缩略图不拆 DOM,只加 hidden——计数小字(.stab__cnt)照常落地,
  * 存档/图鉴链路测试按「12 枚页签全在」断言,读屏也能找到全部页签。
+ *
+ * 一桶放不下整行时横向滑动(2026-11-28 拍板):行内等宽不收缩,溢出靠滚;
+ * 可滑提示用两端渐隐(is-scrollable),滚到端点撤对应侧(at-start/at-end),
+ * 由行内 scroll/ResizeObserver 维护,秦桶放得下时不会出现渐隐。
  */
 import { SCENARIOS, type ScenarioMeta } from '../data/scenarios';
 import { coverOf } from '../data/covers';
@@ -62,7 +67,14 @@ export function dynastyThumbs(opts: {
       const t = el('button', 'saves__dyntab', dyn) as HTMLButtonElement;
       t.type = 'button';
       t.dataset.dyn = dyn;
-      t.addEventListener('click', () => activate(dyn));
+      t.addEventListener('click', () => {
+        // 2026-11-28 拍板:切朝代签不只是换桶——直接选中该朝第一本,
+        // 立绘卡/右栏列表跟着切过去(重按当前朝代的签不扰动选中)
+        if (dyn === curDyn) return;
+        activate(dyn);
+        const first = buckets.get(dyn)?.[0];
+        if (first) opts.onPick(first.key);
+      });
       tabs.set(dyn, t);
       tabRow.append(t);
     }
@@ -90,6 +102,20 @@ export function dynastyThumbs(opts: {
     }
     rows.set(dyn, row);
     root.append(row);
+  }
+
+  // 可滑渐隐:内容宽于行才开 is-scrollable;滚到端点撤对应侧渐隐。
+  // 行可能还藏着(display:none 时尺寸为 0),显隐/挂载后由 ResizeObserver 与 rAF 复查。
+  const updateFade = (row: HTMLElement): void => {
+    const over = row.scrollWidth - row.clientWidth > 1;
+    row.classList.toggle('is-scrollable', over);
+    row.classList.toggle('at-start', !over || row.scrollLeft <= 1);
+    row.classList.toggle('at-end', !over || row.scrollLeft + row.clientWidth >= row.scrollWidth - 1);
+  };
+  for (const row of rows.values()) {
+    row.addEventListener('scroll', () => updateFade(row), { passive: true });
+    new ResizeObserver(() => updateFade(row)).observe(row);
+    requestAnimationFrame(() => updateFade(row));
   }
 
   const mark = (key: string): void => {

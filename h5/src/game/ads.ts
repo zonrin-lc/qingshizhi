@@ -25,8 +25,8 @@
  */
 import { bgm } from './audio';
 
-/** 广告点位:续命 / 追加回溯 / 险招重掷 / 应急之财 / 提前开卷 */
-export type AdPoint = 'revive' | 'bt' | 'reroll' | 'caifu' | 'unlock';
+/** 广告点位:续命 / 追加回溯 / 险招重掷 / 应急之财(提前开卷点位随开卷限制取消而退役,2026-11-29) */
+export type AdPoint = 'revive' | 'bt' | 'reroll' | 'caifu';
 
 /** 仅本文件使用(外部经 adPointEnabled/showRewardedAd 访问) */
 const AD_UNITS: Record<AdPoint, string> = {
@@ -34,7 +34,6 @@ const AD_UNITS: Record<AdPoint, string> = {
   bt: '1054323',
   reroll: '1054323',
   caifu: '1054323',
-  unlock: '1054323',
 };
 
 /** 广告总开关:false = 所有广告入口隐藏(致死直接结局,无续命弹框,行为同接入前) */

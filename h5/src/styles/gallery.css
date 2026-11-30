@@ -69,79 +69,45 @@
   border-image: url('../assets/gallery/gallery-panel.png') 40 fill;
   border-image-width: 14px;
   border-style: solid;
-  padding: var(--sp-xs) var(--sp-md) var(--sp-sm);
+  /* 2026-11-28 拍板:内衬放宽,面板不再局促 */
+  padding: var(--sp-sm) var(--sp-md) var(--sp-md);
 }
 .galpanel__cap {
+  /* 2026-11-28 拍板:标题行改 flex,n/m 计数跟在标题后面 */
+  display: flex;
+  align-items: baseline;
+  gap: var(--sp-sm);
   font-size: var(--fs-ui);
   font-weight: 700;
   color: var(--ink-soft);
   letter-spacing: 0.3em;
-  padding-bottom: 2px;
-  margin-bottom: var(--sp-xs);
+  padding-bottom: var(--sp-xs);
+  margin-bottom: var(--sp-sm);
   border-bottom: 1px solid var(--line-soft);
 }
 
-/* ---------- 收集总览(数字 + 宽进度条,同行) ---------- */
-.galstat {
-  padding: var(--sp-xs) 0;
-}
-.galstat__row {
-  display: flex;
-  align-items: center;
-  gap: var(--sp-sm);
-}
+/* ---------- 收集总览(2026-11-28 拍板:数字 + 印章并一块面板,进度条撤掉;
+ * n/m 计数跟在标题后面,印章独占一行) ---------- */
 .galstat__n {
   flex: none;
-  font-size: 1.6rem;
+  /* 2026-11-28 拍板:与印章计数同字号 */
+  font-size: var(--fs-body);
   font-weight: 700;
   color: var(--ink-heavy);
 }
 .galstat__of {
   flex: none;
-  font-size: var(--fs-title);
+  /* 2026-11-28 拍板:与印章计数同字号 */
+  font-size: var(--fs-body);
 }
-/* 进度条复用对局页身外属性条(art.css .stage__side .kv .meter)的一套 */
-.galstat__track {
-  flex: 1 1 auto;
-  height: 12px;
-  background: rgba(138, 106, 52, 0.16);
-  border-radius: 6px;
-  overflow: hidden;
-}
-.galstat__fill {
-  display: block;
-  height: 100%;
-  width: 0;
-  background: linear-gradient(90deg, var(--gold-hi), var(--gold));
-  border-radius: 6px;
-  transition: width 0.5s ease;
-}
-
-/* ---------- 收集榜入口行(2026-11-24):图鉴解锁数 + 容器榜页按钮 ---------- */
-.galrank {
+/* ---------- 印章收集(图标 + n/m;五印 + 归隐/江湖/富家共八枚) ----------
+ * 2026-11-28 拍板:并入总览面板,独占一行、整行均分 */
+.galseals {
   display: flex;
+  min-width: 0;
   align-items: center;
   justify-content: space-between;
-  gap: var(--sp-sm);
-  padding-top: var(--sp-xs);
-  border-top: 1px solid var(--line-soft);
-}
-.galrank__n {
-  font-size: var(--fs-cap);
-  letter-spacing: 0.08em;
-}
-.galrank__btn {
-  flex: none;
-}
-
-/* ---------- 印章收集(图标 + n/m;五印 + 归隐/江湖/富家共八枚,四列两行) ---------- */
-.galseals {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  align-items: center;
   gap: var(--sp-xs) var(--sp-sm);
-  /* 区域整体往下让一档,与左侧面板视觉对齐 */
-  padding: var(--sp-md) 0 var(--sp-xs);
 }
 .galseal {
   display: flex;
@@ -455,54 +421,24 @@
     display: flex;
     flex-direction: column;
   }
-  /* 2026-11-25:横排规则落在朝代行上(外层 .saves__thumbs 是纵向堆叠,见 save.css) */
-  .gallery .saves__dynrow {
-    flex-wrap: nowrap;
-    /* 与存档页同口径:容器与立绘区同宽,缩略图两端对齐分布 */
-    justify-content: space-between;
-    overflow-x: auto;
-  }
+  /* 2026-11-28:朝代行横滑/两端对齐已进 save.css 桌面通用规则,本页不再重复 */
   .gallery__main {
     overflow-y: auto;
     /* 右栏内部间隔同步收紧(与 .saves__right 的 sp-xs 一档),给结局列表让高度 */
     gap: var(--sp-xs);
   }
-  /* 聚合两块(收集总览 + 印章收集)并排一行(2026-10-19 三次拍板)。
-     半宽面板里五枚印章偏挤,按内容占比分宽度:总览的进度条可压缩,
-     印章行是刚性内容,多分一些;面板内衬也收窄到 sp-xs 给内容腾位 */
-  .gallery__aggr {
-    gap: var(--sp-xs);
-  }
-  .gallery__aggr .galpanel:first-child {
-    flex: 0.8 1 0;
-  }
-  .gallery__aggr .galpanel:last-child {
-    flex: 1.2 1 0;
-  }
+  /* 聚合面板(2026-11-28 拍板:总览+印章并一块,无进度条)整宽铺,
+     面板内衬收窄到 sp-xs 给内容腾位 */
   .galpanel {
-    padding: 2px var(--sp-xs) var(--sp-xs);
+    padding: var(--sp-xs) var(--sp-xs) var(--sp-sm);
   }
   .galpanel__cap {
-    padding-bottom: 1px;
-    margin-bottom: 2px;
+    padding-bottom: 2px;
+    margin-bottom: var(--sp-xs);
   }
-  .galstat__track {
-    /* 进度条可压但别压没,窄屏给个下限 */
-    min-width: 2.5rem;
-  }
-  .galstat {
-    padding: 0;
-  }
-  .galstat__n {
-    font-size: 1.2rem;
-  }
-  /* 收集榜入口行:内衬随 galpanel 一起收窄 */
-  .galrank {
-    padding-top: 2px;
-  }
+  /* 2026-11-28 拍板:印章一行横排不折行,窄屏收紧间距 */
   .galseals {
-    gap: 2px var(--sp-xs);
-    padding: var(--sp-xs) 0 0;
+    gap: var(--sp-xs);
   }
   .galseal {
     gap: 2px;

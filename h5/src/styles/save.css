@@ -131,18 +131,7 @@
   letter-spacing: 0.08em;
   opacity: 0.9;
 }
-.saves__status {
-  font-size: var(--fs-cap);
-  letter-spacing: 0.1em;
-  opacity: 0.85;
-  color: var(--gold-hi) !important;
-}
-/* 状态行的窄屏简版(2026-10-21 修):窄屏放不下「最远 章名」,
-   只留「N 个存档 · 结局 X/Y」—— 结局进度不能整行藏掉。
-   宽屏用整版(.saves__status-full),窄屏换简版(.saves__status-mini)。 */
-.saves__status-mini {
-  display: none;
-}
+/* 状态行(.saves__status 一套)已随 2026-11-28 拍板撤掉:立绘卡底只留名签+年代 */
 
 /* 缩略图排:5 枚,save/thumb(-on) 细金线/朱框 */
 .saves__thumbs {
@@ -173,17 +162,38 @@
   font-weight: 700;
   border-bottom-color: var(--zhu);
 }
-/* 一朝一行;七本的桶放不下整行时靠 flex 收缩匀开(aspect-ratio 随行宽等比降) */
+/* 一朝一行;2026-11-28 拍板:缩略图等宽不收缩,放不下整行横向滑。
+   可滑提示靠两端渐隐(.is-scrollable,JS 检测溢出才加),滚到端点撤对应侧;
+   顶部内衬 4px 给选中朱点(右上凸出 3px)留位,左右内衬 3px 给末位朱点留位 */
 .saves__dynrow {
   display: flex;
   gap: var(--sp-xs);
   justify-content: space-between;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding: 4px 3px 0;
+}
+.saves__dynrow::-webkit-scrollbar {
+  display: none;
+}
+.saves__dynrow.is-scrollable {
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 1.4rem, #000 calc(100% - 1.4rem), transparent);
+  mask-image: linear-gradient(to right, transparent, #000 1.4rem, #000 calc(100% - 1.4rem), transparent);
+}
+.saves__dynrow.is-scrollable.at-start {
+  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 1.4rem), transparent);
+  mask-image: linear-gradient(to right, #000 calc(100% - 1.4rem), transparent);
+}
+.saves__dynrow.is-scrollable.at-end {
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 1.4rem);
+  mask-image: linear-gradient(to right, transparent, #000 1.4rem);
 }
 .saves__dynrow[hidden] {
   display: none;
 }
 .stab {
   position: relative;
+  flex: none;
   width: 3.4rem;
   aspect-ratio: 3 / 4;
   padding: 0;
@@ -282,10 +292,7 @@
   font-size: var(--fs-title);
   color: var(--ink-strong);
 }
-.saves__barfar {
-  font-size: var(--fs-ui);
-  color: var(--zhu);
-}
+/* 「最远」段(.saves__barfar)已随 2026-11-28 拍板撤掉,摘要条右侧只留存档计数 */
 
 /* ---------- 槽位(save/slot | save/slot-empty 九宫格) ---------- */
 .saves__list {
@@ -498,7 +505,8 @@
     flex: none;
     min-height: 0;
   }
-  /* 立绘卡撑满左栏剩余高度(cover 裁切),不再按 7:9 定高 */
+  /* 立绘卡撑满左栏剩余高度(cover 裁切),不再按 7:9 定高;
+     2026-11-28 拍板:撤回当日的 margin-top 下移,立绘还原顶到页头(存档页/图鉴页共用) */
   .saves__portrait {
     flex: 1;
     width: 100%;
@@ -507,23 +515,12 @@
     min-height: 0;
   }
   /* 缩略图在 25% 窄栏内单行横排,放不下横向滑(换行会把立绘卡挤扁);
-     五次拍板:容器宽度与立绘区同宽,缩略图两端对齐分布;
-     顶部内衬 4px 给朱点(右上凸出 3px)留位,左右内衬 3px 给末位朱点留位;
-     七次拍板:滚到末位不出现滚动条(scrollbar 隐藏,位移交给 padding);
-     2026-11-25:横排规则落在朝代行(.saves__dynrow)上,外层保持纵向堆叠 */
+     2026-11-28:横滑/藏滚动条/朱点内衬已上移到桌面通用规则,这里只管宽度铺满 */
   .saves__thumbs {
     width: 100%;
-    padding: 4px 3px 0;
   }
   .saves__dynrow {
     width: 100%;
-    flex-wrap: nowrap;
-    justify-content: space-between;
-    overflow-x: auto;
-    scrollbar-width: none;
-  }
-  .saves__dynrow::-webkit-scrollbar {
-    display: none;
   }
   /* 缩略图缩小(2026-10-19 四次拍板:再降一档) */
   .stab {
@@ -678,18 +675,8 @@
   .saves__barnum {
     font-size: var(--fs-ui);
   }
-  /* 四次拍板:立绘介绍只留人物名+一行文字,字号缩小 */
-  /* 状态行不再整行藏掉(2026-10-21 修):这行是「N 个存档 · 结局 X/Y · 最远 章名」,
-     窄屏藏掉之后手机上「结局 X/Y」彻底消失。改成单行小字:
-     宽屏版换简版(去掉「最远」段,那边摘要条也有),字号抬到可读档。 */
-  .saves__status-full { display: none; }
-  .saves__status-mini { display: inline; }
-  .saves__status {
-    font-size: max(11px, var(--fs-note));
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
+  /* 四次拍板:立绘介绍只留人物名+一行文字,字号缩小
+     (2026-11-28:状态行整行撤掉,此处的 status 规则一并清) */
   .saves__name {
     font-size: 0.95rem;
     letter-spacing: 0.25em;

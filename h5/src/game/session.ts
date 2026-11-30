@@ -26,7 +26,14 @@ import { adPointEnabled, getLastAdError, getLastAdOutcome, showRewardedAd, type 
 const SHOWN_ATTRS: AttrKey[] = ['caifu', 'shengwang', 'quanshi', 'zhengji', 'junxin', 'weiji'];
 
 // 行动卡类型角标（进取/守成/兑换/保身/抉择）：type 字段由 prot/game-data.js ACTIONS 提供；治病卡无 type 不渲染
-const ACTION_TYPE_BADGE: Record<string, string> = { 进取: 't-jin', 守成: 't-shou', 兑换: 't-dui', 保身: 't-bao', 抉择: 't-jue' };
+// 剧本新类型(开拓/侠义/交游/政务/知己)没有专属卡面,就近映射到已有五套皮肤(2026-11-28 补)
+const ACTION_TYPE_BADGE: Record<string, string> = {
+  进取: 't-jin', 开拓: 't-jin', 侠义: 't-jin',
+  守成: 't-shou', 政务: 't-shou',
+  兑换: 't-dui', 交游: 't-dui',
+  保身: 't-bao',
+  抉择: 't-jue', 知己: 't-jue',
+};
 
 /** 险招的门槛缺口 */
 type Risk = { rate: number; unmet: { name: string; need: number; have: number }[] };
@@ -1568,7 +1575,8 @@ export class Session {
         // 行动卡类型皮肤（进取/守成/兑换/保身/抉择）：数据驱动 prot ACTIONS[].type；
         // 治病卡由引擎现组（prot/engine.js __cure__，不在 ACTIONS），按「保身」挂签(2026-10-17 拍板)
         const aType = a?.type ?? (a?.id === '__cure__' ? '保身' : undefined);
-        const typeCls = aType ? ACTION_TYPE_BADGE[aType] : undefined;
+        // 兜底:映射表外的类型一律落到守成皮,避免白卡(2026-11-28)
+        const typeCls = aType ? (ACTION_TYPE_BADGE[aType] ?? 't-shou') : undefined;
         const c = card({ cls: `card--action${typeCls ? ` ${typeCls}` : ''}`, locked: e.locked, onClick: () => this.doPlayCard(i) });
         c.dataset.offerIdx = String(i);
         if (aType && typeCls) c.append(el('span', `card__badge ${typeCls}`, aType));

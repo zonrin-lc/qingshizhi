@@ -32,26 +32,12 @@ const DRIVER = `(async () => {
   out.hanNames = cards.map(c => (c.textContent || '').replace(/\\s+/g, ''));
   out.placeholders = qa('.selright .scard2 .scard2__ph').length;
 
-  // 点第一本(刘彻)再点「开始」:陈胜未开卷 → 应被 toast 拦下
+  // 点第一本(刘彻)再点「开始」:开卷限制已取消(2026-11-29 拍板),应直接入局、无锁提示
   cards[0].click();
   await sleep(300);
   q('.selenter').click();
   await sleep(400);
   out.lockToast = (document.body.textContent || '').includes('尚未开卷');
-  out.enteredLocked = !!(window.__QS__ && window.__QS__.game);
-
-  // 播种陈胜收藏(3 个不同结局)解锁刘彻;2026-10-26 起开卷只看结局数
-  localStorage.setItem('qingshi.col.v1.chensheng', JSON.stringify({
-    gloss: [], ach: [],
-    endings: {
-      E1: { n: 'x', s: '循史', c: 1 },
-      E2: { n: 'y', s: '苟活', c: 1 },
-      E8: { n: 'z', s: '败局', c: 1 },
-    },
-  }));
-  cards[0].click();
-  await sleep(200);
-  q('.selenter').click();
   const t0 = performance.now();
   let entered = false;
   while (performance.now() - t0 < 12000) {
@@ -71,9 +57,9 @@ withPage(async ({ evaluate, consoleErrors }) => {
     ['秦开卷 5 张卡', out.qinCount === 5],
     ['切到汉出 7 张卡', out.hanCount === 7, `实际 ${out.hanCount}`],
     ['7 张卡顺序正确(刘彻→东方朔)', JSON.stringify(out.hanNames || []).includes('轮台之局') && (out.hanNames || []).length === 7],
-    ['无封面时显示立绘待补占位', out.placeholders === 7, `实际 ${out.placeholders}`],
-    ['未解锁时拦截并提示', out.lockToast === true && out.enteredLocked === false],
-    ['播种解锁后能进刘彻局', out.entered === true && out.scen === 'liuche', `scen=${out.scen}`],
+    ['汉七本封面已接入,无立绘待补占位', out.placeholders === 0, `实际 ${out.placeholders}`],
+    ['无开卷限制:无锁提示、直接入局', out.lockToast === false],
+    ['能进刘彻局', out.entered === true && out.scen === 'liuche', `scen=${out.scen}`],
     ['对局页正文渲染', out.prose === true],
     ['控制台无错误', consoleErrors().length === 0],
   ]);

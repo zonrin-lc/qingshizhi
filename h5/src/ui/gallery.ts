@@ -2,8 +2,8 @@
  * 青史图鉴:各剧本结局达成情况一览。
  *
  * 版式(2026-10-17 对齐存档页):标题 + 金线;左栏大立绘卡(封面 + 金线外框 +
- * 卡底名签/年代/结局进度)+ 朝代分桶缩略图切换剧本;右栏顶部是跨剧本聚合(收集总览
- * 与印章收集,纯文字),其下是「当前选中剧本」的结局卡片列表(已达成实线卡 /
+ * 卡底名签/年代/结局进度)+ 朝代分桶缩略图切换剧本;右栏顶部是跨剧本聚合面板
+ * (2026-11-28 拍板:收集总览与印章收集并成一块,无进度条),其下是「当前选中剧本」的结局卡片列表(已达成实线卡 /
  * 未达成虚线卡,同尺寸;列表内部滚动,页面本体固定)。已达成卡可点击,弹出该结局
  * 的结算详情(次数/太史公曰)。
  *
@@ -14,10 +14,9 @@
  * 图鉴页本来就是「我要看全部剧本」的场景,且 loadScenario 有缓存,
  * 入过局的剧本不再重复下载。
  */
-import { backBtn, brandLogo, btn, divider, el, lbl, openDialog, toast } from './kit';
+import { backBtn, brandLogo, btn, divider, el, lbl, openDialog } from './kit';
 import { SCENARIOS, loadScenario, type ScenarioMeta } from '../data/scenarios';
 import { endingRecords, type EndingRec } from '../game/collection';
-import { collectionScore, leaderboardAvailable, openBoard } from '../game/leaderboard';
 import { stripGloss } from '../game/gloss';
 import { buildEndingHints } from '../game/hints';
 import type { ScenarioData } from '../../types/scenario';
@@ -92,46 +91,16 @@ export function renderGalleryPage(host: HTMLElement, onBack: () => void): Galler
   const aggr = el('div', 'gallery__aggr');
   main.append(aggr);
 
-  // 收集总览:一行 —— 大数字 n/m + 宽进度条
+  // 收集总览(2026-11-28 拍板:与印章收集并成一块面板,进度条撤掉;
+  // n/m 计数跟在标题「收 集 总 览」后面,印章计数独占一行整行均分)
   const overview = el('section', 'galpanel');
-  overview.append(lbl('收 集 总 览', 'galpanel__cap'));
-  const stat = el('div', 'galstat');
-  const statRow = el('div', 'galstat__row');
+  const cap = lbl('收 集 总 览', 'galpanel__cap');
   const statBig = el('b', 'galstat__n u-kai');
   statBig.textContent = '—';
   const statOf = lbl(' / —', 'galstat__of u-dim');
-  const statTrack = el('div', 'galstat__track');
-  const statFill = el('i', 'galstat__fill');
-  statTrack.append(statFill);
-  statRow.append(statBig, statOf, statTrack);
-  stat.append(statRow);
-  overview.append(stat);
-  // 收集榜入口行(2026-11-24):左「图鉴解锁 N」+ 右「收 集 榜」打开容器榜页。
-  // 仅容器内(tap.getLeaderboardManager 可用)渲染;容器外整行不出现。
-  if (leaderboardAvailable()) {
-    const rankRow = el('div', 'galrank');
-    rankRow.append(lbl(`图鉴解锁 ${collectionScore()}`, 'galrank__n u-dim'));
-    const rankBtn = btn('收 集 榜', {
-      variant: 'ghost',
-      cls: 'galrank__btn',
-      onClick: () => {
-        const b = rankBtn as HTMLButtonElement;
-        if (b.disabled) return;
-        b.disabled = true;
-        void openBoard().then((ok) => {
-          b.disabled = false;
-          if (!ok) toast(root, '排行榜暂未开启,稍后再试');
-        });
-      },
-    });
-    rankRow.append(rankBtn);
-    overview.append(rankRow);
-  }
-  aggr.append(overview);
-
-  // 印章收集:五印 + 归隐/江湖/富家,四列两行,图标 + n/m(纯文字)
-  const sealPanel = el('section', 'galpanel');
-  sealPanel.append(lbl('印 章 收 集', 'galpanel__cap'));
+  cap.append(statBig, statOf);
+  overview.append(cap);
+  // 印章收集:五印 + 归隐/江湖/富家,图标 + n/m(纯文字)
   const sealList = el('div', 'galseals');
   const sealRows = new Map<string, HTMLElement>();
   for (const s of SEALS) {
@@ -145,8 +114,8 @@ export function renderGalleryPage(host: HTMLElement, onBack: () => void): Galler
     sealList.append(row);
     sealRows.set(s.name, num);
   }
-  sealPanel.append(sealList);
-  aggr.append(sealPanel);
+  overview.append(sealList);
+  aggr.append(overview);
 
   // 选中剧本的分节容器
   const secSlot = el('div', 'gallery__secs');
@@ -245,7 +214,7 @@ export function renderGalleryPage(host: HTMLElement, onBack: () => void): Galler
     const entries = cache.get(selKey);
 
     // 立绘卡(复用存档页 saves__portrait 一套样式)
-    portraitSlot.replaceChildren(portrait(meta, entries));
+    portraitSlot.replaceChildren(portrait(meta));
 
     // 缩略图选中态(朝代签自动切到选中本所在桶)
     switcher.mark(selKey);
@@ -311,7 +280,6 @@ export function renderGalleryPage(host: HTMLElement, onBack: () => void): Galler
     const reached = flat.filter((e) => e.rec).length;
     statBig.textContent = String(reached);
     statOf.textContent = ` / ${total}`;
-    statFill.style.width = total > 0 ? `${(reached / total) * 100}%` : '0';
     // 五印计数
     for (const s of SEALS) {
       const ofSeal = flat.filter((e) => e.seal === s.name);
@@ -330,8 +298,9 @@ export function renderGalleryPage(host: HTMLElement, onBack: () => void): Galler
   };
 }
 
-/** 左栏立绘卡:封面铺底 + 金线外框,卡底叠人物名/年代/结局进度(结构与存档页一致) */
-function portrait(meta: ScenarioMeta, entries: Entry[] | null | undefined): HTMLElement {
+/** 左栏立绘卡:封面铺底 + 金线外框,卡底只叠人物名/年代(与存档页一致;
+ *  2026-11-28 拍板:结局进度行撤掉,进度看右栏分节题签 .galsec__prog) */
+function portrait(meta: ScenarioMeta): HTMLElement {
   const card = el('div', 'saves__portrait');
   const cover = el('img', 'saves__cover') as HTMLImageElement;
   cover.src = coverOf(meta.key);
@@ -343,12 +312,9 @@ function portrait(meta: ScenarioMeta, entries: Entry[] | null | undefined): HTML
   frame.draggable = false;
 
   const plate = el('div', 'saves__plate');
-  const total = entries ? entries.length : meta.endings;
-  const reached = entries ? entries.filter((e) => e.rec).length : 0;
   plate.append(
     lbl(meta.protag.split('').join(' '), 'saves__name u-kai'),
     lbl(`${meta.era} · ${meta.chapters} 章`, 'saves__era'),
-    lbl(entries ? `结局 ${reached}/${total}` : '载入中…', 'saves__status'),
   );
   card.append(cover, frame, plate);
   return card;
