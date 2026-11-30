@@ -1,5 +1,5 @@
 # audio
-# 生成时间: 2026-10-28T12:01:31.162Z
+# 生成时间: 2026-11-30T01:46:11.620Z
 # 说明:控制台只打 ASCII 短标记,本文件是同一份输出的 UTF-8 版本(失败详情看这里)
 
 
@@ -38,9 +38,9 @@
   ok    vocal 已在后台预载
   ok    BGM 音量取自设置(有效区间)
   ok    回选择页切回 idle 循环
-  FAIL  << 页面进后台 → BGM 暂停  << visibilityState=visible, paused=false
+  ok    页面进后台 → BGM 暂停
   ok    回前台 → BGM 自动续播
-  FAIL  15/16 项通过
+  ok    16/16 项通过
 
 === 控制台干净 ===
   ok    无错误
