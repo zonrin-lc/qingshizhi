@@ -25,24 +25,20 @@
 (3.06 GiB pack)不会自动缩小。要真正瘦身需 `git filter-repo` 重写历史 + 强推,
 属破坏性操作,另行决策;日常克隆/拉取仍会下载全部历史。
 
-## ⚠️ 转码音频同样不在 Git 版本库里
+## 转码音频的入库口径（2026-12-02 更正）
 
-`h5/src/assets/bgm/`(34.2 MB)与 `h5/src/assets/voice/`(6.9 MB)同样已 `.gitignore`。
+- `h5/src/assets/bgm/`（25 个 webm，34.6 MB；2026-12-02 汉七本 BGM 补齐）**在版本库内**，并未被 `.gitignore`。
+- `h5/src/assets/voice/` 的旧散装配音 webm 已于 2026-12-02 全部出库删除；配音改走分章 pack，产物在 `h5/src/assets/voicepack/`（在库）。
+- 配音原料在 `h5/voice-src/`（约 175 MB，已 `.gitignore`）；分章 pack 由 `prot/build-voice-packs.py` 生成。
 
-这两个目录是 `h5/tools/build-audio.py`、`h5/tools/build-voice.py`
-从 `assets/audio/` 下的原声转出来的**派生物**——而输入 `assets/` 本就不入库。
-等于仓库里存着一堆自己算不出结果的产物,还占了推送量的 56%。
+（本节此前声称 bgm/voice「已 `.gitignore`、克隆后没有声音」，与事实不符，今更正。）
 
-**影响**:克隆后的游戏**没有声音**,但其余一切正常。音频是运行时按需加载的,
-缺了不会影响构建、布局、玩法与任何一条验收测试。
+**重新生成**（如需重跑管线，先把 assets/ 整个目录拷回仓库根）：
 
-**重新生成**:
-
-    # 先把 assets/ 整个目录拷回仓库根
     python h5/tools/build-audio.py            # BGM  → h5/src/assets/bgm/
-    python h5/tools/build-voice.py           # 配音 → h5/src/assets/voice/ (默认李斯 c1)
+    python prot/build-voice-packs.py         # 配音 → h5/src/assets/voicepack/
 
-两个脚本都需要 ffmpeg,且只**生成**产物、不会改动任何源码。
+脚本需要 ffmpeg，且只**生成**产物、不会改动任何源码。
 
 ## 目录
 
@@ -67,7 +63,7 @@
 `image/renwulihui_new/` 是**美术交付原件**(2048×3072,单张 3–11MB)。
 运行时用的是 `assets/image/portraits/` 里**缩放后的 512×768 版本**。
 
-转换脚本:`prot/portraits-import.py`(可重跑)。
+转换脚本原为 `prot/portraits-import.py`,2026-12-02 已随立绘工具链归档至 `attic/portraits/`。
 
 ## 关于 UI 素材
 `image/选择页/` 是美术交付的**原件**,已通过 `prot/ui-parts-import.py`
