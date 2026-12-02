@@ -12,62 +12,50 @@
  * 与 engine.d.ts 同理:本文件不能有顶层 import/export,否则 declare module 失效。
  */
 declare module '@data/lisi.json' {
-  import type { ScenarioData } from './scenario';
-  const d: ScenarioData;
+  const d: import('./scenario').ScenarioData;
   export default d;
 }
 declare module '@data/jingke.json' {
-  import type { ScenarioData } from './scenario';
-  const d: ScenarioData;
+  const d: import('./scenario').ScenarioData;
   export default d;
 }
 declare module '@data/hanxin.json' {
-  import type { ScenarioData } from './scenario';
-  const d: ScenarioData;
+  const d: import('./scenario').ScenarioData;
   export default d;
 }
 declare module '@data/xiangyu.json' {
-  import type { ScenarioData } from './scenario';
-  const d: ScenarioData;
+  const d: import('./scenario').ScenarioData;
   export default d;
 }
 declare module '@data/chensheng.json' {
-  import type { ScenarioData } from './scenario';
-  const d: ScenarioData;
+  const d: import('./scenario').ScenarioData;
   export default d;
 }
 declare module '@data/liuche.json' {
-  import type { ScenarioData } from './scenario';
-  const d: ScenarioData;
+  const d: import('./scenario').ScenarioData;
   export default d;
 }
 declare module '@data/huoqubing.json' {
-  import type { ScenarioData } from './scenario';
-  const d: ScenarioData;
+  const d: import('./scenario').ScenarioData;
   export default d;
 }
 declare module '@data/liguang.json' {
-  import type { ScenarioData } from './scenario';
-  const d: ScenarioData;
+  const d: import('./scenario').ScenarioData;
   export default d;
 }
 declare module '@data/wangmang.json' {
-  import type { ScenarioData } from './scenario';
-  const d: ScenarioData;
+  const d: import('./scenario').ScenarioData;
   export default d;
 }
 declare module '@data/wangzhaojun.json' {
-  import type { ScenarioData } from './scenario';
-  const d: ScenarioData;
+  const d: import('./scenario').ScenarioData;
   export default d;
 }
 declare module '@data/huatuo.json' {
-  import type { ScenarioData } from './scenario';
-  const d: ScenarioData;
+  const d: import('./scenario').ScenarioData;
   export default d;
 }
 declare module '@data/dongfangshuo.json' {
-  import type { ScenarioData } from './scenario';
-  const d: ScenarioData;
+  const d: import('./scenario').ScenarioData;
   export default d;
 }

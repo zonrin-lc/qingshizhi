@@ -9,7 +9,8 @@
  * declare module 就会退化成模块增补而失效(types/data.d.ts 同理)。
  */
 declare module '@engine' {
-  import type { EngineModule } from './scenario';
-  const engine: EngineModule;
+  /* 环境模块声明里不能用相对路径的 import 声明(TS2439,会被 skipLibCheck 吞掉并
+   * 静默坍缩成 any),改用 import() 类型查询——相对路径以本文件为基准解析。 */
+  const engine: import('./scenario').EngineModule;
   export default engine;
 }
