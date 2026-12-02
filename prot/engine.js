@@ -66,6 +66,10 @@
     { req: { wuliT: 3, caixueT: 3, moulueT: 3 }, devMin: 46, ending: 'E14', pri: 0 }
   ];
 
+  /* 死亡拦截阈值（v2.2.6 收口为具名常数并导出）：checkDeath 的口径常数,
+   * UI 提示文案（h5 结局端倪）同源消费,不再各自抄写 70/100 字面量。 */
+  var DEATH = { WEIJI_LETHAL: 100, ZG_ZUZHU: 70 };
+
   function Game(data, diffKey, rng, streams) {
     this.d = data;
     this.diffKey = diffKey;
@@ -253,12 +257,26 @@
   /* 档位（v3.0 · 十维改造）：Tn = 初始 + 卡池 × {.25, .5, .75, .9}（n=1..4）。
    * 门槛与路线一律引用档位而非绝对数，换本不失效（见 ROUTES / ENDING_RULES 的 wuliT 等）。 */
   var TIER_RATIO = [0, 0.25, 0.5, 0.75, 0.9];
-  Game.prototype.tierValue = function (k, n) {
-    var init = (this.d.INIT && this.d.INIT[k] != null) ? this.d.INIT[k] : 0;
-    var pool = this._pool[k];
-    if (pool == null) pool = Math.max(0, this.attrMax(k) - init);
+  /* 静态档位计算（v2.2.6）：与 Game 实例缓存（_pool/_amax）同一口径的纯函数版,
+   * 供没有 Game 实例的消费方（h5 结局端倪 hints）直接使用——UI 不再自存
+   * TIER_RATIO / 卡池口径副本,引擎调档位公式时提示文案自动跟随(SPEC 引擎单一实现)。 */
+  function attrMaxOf(d, k) {
+    var attrs = d.ATTRS || [];
+    for (var i = 0; i < attrs.length; i++) if (attrs[i].k === k) return attrs[i].max || 100;
+    return 100;
+  }
+  function tierValueFor(d, k, n) {
+    var init = (d.INIT && d.INIT[k] != null) ? d.INIT[k] : 0;
+    var pool = null;
+    (d.ACTIONS || []).forEach(function (a) {
+      if (a.choice || !a.eff || !a.eff.attrs) return;
+      var v = a.eff.attrs[k];
+      if (v > 0) pool = (pool || 0) + v;
+    });
+    if (pool == null) pool = Math.max(0, attrMaxOf(d, k) - init);
     return Math.round(init + pool * (TIER_RATIO[n] || 0));
-  };
+  }
+  Game.prototype.tierValue = function (k, n) { return tierValueFor(this.d, k, n); };
 
   /* 路线判定（v3.0）：ROUTES 缺省时跳过（老剧本行为不变）。
    * need = 各项 ≥ Tn；avoid = 各项 < Tn；caifuPct = 财富 ≥ 上限的百分比。
@@ -1254,8 +1272,8 @@
       }
       this.attrs.tupo = 1;
     }
-    if (this.attrs.weiji < 100) return null;
-    if (this.diff.lethal) return this._deathRoute({ type: 'ending', ending: 'E8', variant: this.zg >= 70 ? 'zuzhu' : 'cike' }, 'weiji');
+    if (this.attrs.weiji < DEATH.WEIJI_LETHAL) return null;
+    if (this.diff.lethal) return this._deathRoute({ type: 'ending', ending: 'E8', variant: this.zg >= DEATH.ZG_ZUZHU ? 'zuzhu' : 'cike' }, 'weiji');
     /* 非致命难度：危机钳到 95（GDD 4.4）。此处记录本次钳制，供结算页如实告知
      * ——此前钳制发生在 changes 已算完之后，章末 attrDelta 按快照算出的差值
      * 不含这次回落，玩家看到一个自己没被告知过的危机下降。
@@ -2433,5 +2451,7 @@
    * setCaifuSoftEvent(false) / 不调用 → caifu 一律硬门槛（默认，与 v2.2.4 之前一致）。 */
   function setCaifuSoftEvent(on) { CAIFU_SOFT_EVENT = !!on; return CAIFU_SOFT_EVENT; }
 
-  return { Game: Game, KEY_CARD_ROUNDS: KEY_CARD_ROUNDS, riskWord: riskWord, setCaifuSoftEvent: setCaifuSoftEvent };
+  return { Game: Game, KEY_CARD_ROUNDS: KEY_CARD_ROUNDS, riskWord: riskWord, setCaifuSoftEvent: setCaifuSoftEvent,
+           tierValueFor: tierValueFor, GLOBAL_ENDINGS: GLOBAL_ENDINGS, GLOBAL_ENDING_RULES: GLOBAL_ENDING_RULES,
+           DEATH: DEATH, RISK_WORDS: RISK_WORDS };
 });

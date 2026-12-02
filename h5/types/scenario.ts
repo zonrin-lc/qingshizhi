@@ -379,4 +379,14 @@ export interface EngineModule {
   Game: new (d: ScenarioData, diffKey: DiffKey) => Game;
   KEY_CARD_ROUNDS: number;
   riskWord(rate: number): string;
+  /** 静态档位计算(引擎单一实现;UI 不得自存 TIER_RATIO 副本) */
+  tierValueFor(d: ScenarioData, k: string, n: number): number;
+  /** 全局结局(目前仅 E14 文武双全;本本 ENDINGS 未定义时引擎回落到此) */
+  GLOBAL_ENDINGS: Record<string, unknown>;
+  /** 全局终局规则(E14:三 T3 + 偏离≥46);结局端倪提示从此取数,不硬编码 */
+  GLOBAL_ENDING_RULES: { req?: Record<string, number>; devMin?: number; devMax?: number; ending: string; pri?: number }[];
+  /** 死亡拦截阈值(checkDeath 口径常数) */
+  DEATH: { WEIJI_LETHAL: number; ZG_ZUZHU: number };
+  /** 成算档位词阶梯(就近向下取档) */
+  RISK_WORDS: [number, string][];
 }

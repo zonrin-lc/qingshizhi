@@ -13,6 +13,7 @@
  * flag 一律回溯到「哪个事件的哪个选项埋下的」，不说内部代号。
  */
 
+import engine from '@engine';
 import type { ScenarioData } from '../../types/scenario';
 
 /** 结局键：本体 'E6'，变体 'E8:baobing' */
@@ -61,7 +62,8 @@ interface LooseRule {
   pri?: number;
 }
 
-const TIER_RATIO = [0, 0.25, 0.5, 0.75, 0.9];
+/* 档位/全局结局规则/死亡阈值一律取引擎导出面(tierValueFor / GLOBAL_ENDING_RULES /
+ * DEATH),本文件不保留任何规则数值副本——引擎调整口径时,端倪提示自动跟随(SPEC 单一实现)。 */
 
 /** 印章通用兜底语：某结局找不到任何路径记录时的方向性提示 */
 const SEAL_FALLBACK: Record<string, string> = {
@@ -74,23 +76,11 @@ const SEAL_FALLBACK: Record<string, string> = {
 
 export function buildEndingHints(data: ScenarioData): Map<EndingKey, string[]> {
   const names = data.ATTR_NAMES as Record<string, string>;
-  const init = (data.INIT ?? {}) as Record<string, number>;
   const amax: Record<string, number> = {};
   for (const a of data.ATTRS ?? []) amax[a.k] = a.max ?? 100;
 
-  // 卡池：常规行动卡（非抉择）的正向增益合计，与引擎 _pool 同口径
-  const pool: Record<string, number> = {};
-  for (const a of (data.ACTIONS ?? []) as { choice?: unknown; eff?: { attrs?: Record<string, number> } }[]) {
-    if (a.choice || !a.eff?.attrs) continue;
-    for (const [k, v] of Object.entries(a.eff.attrs)) {
-      if (v > 0) pool[k] = (pool[k] ?? 0) + v;
-    }
-  }
-  const tierVal = (k: string, n: number): number => {
-    const i0 = init[k] ?? 0;
-    const p = pool[k] ?? Math.max(0, (amax[k] ?? 100) - i0);
-    return Math.round(i0 + p * (TIER_RATIO[n] ?? 0));
-  };
+  /** 档位数值:引擎 tierValueFor 单一实现(卡池口径含在引擎内) */
+  const tierVal = (k: string, n: number): number => engine.tierValueFor(data, k, n);
 
   /* ---------- 扫全部事件：flag 埋点 + 结局路径 ---------- */
   const chapters = (data.CHAPTERS ?? []) as unknown as { title?: string; events?: LooseEvent[] }[];
@@ -209,19 +199,26 @@ export function buildEndingHints(data: ScenarioData): Map<EndingKey, string[]> {
     push(key, tail ? `终局之择：${tail}` : '行至终局之择');
   }
 
-  // 3) 全局 E14（三维俱隆 + 改流）
-  if (data.ENDINGS.E14) {
-    push('E14', `终局之择：武力≥${tierVal('wuli', 3)} · 才学≥${tierVal('caixue', 3)} · 谋略≥${tierVal('moulue', 3)} · 偏离≥46`);
+  /* 3) 全局 E14(文武双全):定义与规则内置于引擎 GLOBAL_ENDING_RULES,12 本自动继承
+   * (单本 json 不重复定义,故这里不能再判 data.ENDINGS.E14——那是死分支,提示曾因此缺失)。 */
+  const e14Rule = engine.GLOBAL_ENDING_RULES.find((r) => r.ending === 'E14');
+  if (e14Rule) {
+    const parts: string[] = [];
+    for (const [k, n] of Object.entries(e14Rule.req ?? {})) {
+      if (k.endsWith('T') && names[k.slice(0, -1)]) parts.push(`${names[k.slice(0, -1)]}≥${tierVal(k.slice(0, -1), n)}`);
+    }
+    if (e14Rule.devMin != null) parts.push(`偏离≥${e14Rule.devMin}`);
+    push('E14', `终局之择:${parts.join(' · ')}`);
   }
 
-  // 4) 死亡拦截（危机触顶 / 病殁）
+  // 4) 死亡拦截（危机触顶 / 病殁;阈值取引擎 DEATH 常数）
   const ill = (data.ILLNESS ?? {}) as Record<string, unknown>;
   const illDeath = ill.death as { ending?: string; variant?: string } | undefined;
   if (illDeath?.ending) {
     const key = illDeath.variant ? `${illDeath.ending}:${illDeath.variant}` : illDeath.ending;
     push(key, '沉疴不治：染病后未得医治，病殁而终');
   }
-  push('E8:zuzhu', '危局败亡：危机触顶，且戒心炽盛（≥70）');
+  push('E8:zuzhu', `危局败亡：危机触顶，且戒心炽盛（≥${engine.DEATH.ZG_ZUZHU}）`);
   push('E8:cike', '危局败亡：危机触顶而殁');
 
   // 5) 结局条目上的偏离区间（印章分流口径）

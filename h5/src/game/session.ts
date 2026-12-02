@@ -7,6 +7,7 @@
  * 索引契约:引擎对外一律 0-based(见 engine.js 顶部契约 2),
  * 视图里 i 从 1 开始遍历时统一传 i-1。
  */
+import engine from '@engine';
 import type { AttrKey, CardResult, ChangeView, Game, Route, ScenarioData, SummaryView } from '../../types/scenario';
 import { parseRuns, stripGloss } from './gloss';
 import { btn, card, clear, divider, el, kv, lbl, meter, toast } from '../ui/kit';
@@ -1631,10 +1632,13 @@ export class Session {
     }, 3000);
   }
 
-  private riskText(risky: Risk): string {    const eff = Math.min(70, risky.rate + (this.game.xushi ? 10 : 0));
+  /** 险招徽章文案:成功率口径与引擎 choose 同一公式(risky.rate+蓄势10,封顶 70);
+   *  硬核难度按 GDD 4.4 隐藏数值,档位词取引擎 riskWord 单一实现(勿自存阶梯)。 */
+  private riskText(risky: Risk): string {
+    const eff = Math.min(70, risky.rate + (this.game.xushi ? 10 : 0));
     const gaps = risky.unmet.map((u) => (this.game.diff.hideAttrs ? `${u.name}不足` : `${u.name} ${u.have}/${u.need}`)).join('、');
-    const rate = this.game.diff.hideAttrs ? '成算' : '成功率';
-    return `⚠ 险招 · ${rate} ${eff}%（${gaps}）`;
+    if (this.game.diff.hideAttrs) return `⚠ 险招 · 成算 ${engine.riskWord(eff)}（${gaps}）`;
+    return `⚠ 险招 · 成功率 ${eff}%（${gaps}）`;
   }
 
   /** 险招骰点动画:先快速翻滚假骰点约 0.9s,再落定真实结果(对齐 Lua showSettle 摇骰)。
