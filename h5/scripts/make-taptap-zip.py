@@ -7,11 +7,16 @@ SRC = os.path.join(ROOT, "dist")
 OUT = os.path.join(ROOT, "release", "qingshizhi-h5-v1.0.1.zip")
 TOP = "qingshizhi-h5-v1.0.1"  # zip 内唯一顶层文件夹
 
-DEFLEXT = {".html", ".js", ".css", ".json", ".svg", ".txt", ".xml", ".map"}
+DEFLEXT = {".html", ".js", ".css", ".json", ".svg", ".txt", ".xml"}
+
+# sourcemap 只服务本地调试,发行包纯死重(2026-11-30 核查:20 个 .map 共 5.3 MB)
+SKIP = {".map"}
 
 files = []
 for dirpath, _, names in os.walk(SRC):
     for n in names:
+        if os.path.splitext(n)[1].lower() in SKIP:
+            continue
         p = os.path.join(dirpath, n)
         rel = os.path.relpath(p, SRC).replace(os.sep, "/")
         files.append((p, f"{TOP}/{rel}"))

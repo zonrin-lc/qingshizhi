@@ -1,13 +1,13 @@
 # backtrack
-# 生成时间: 2026-11-30T01:43:36.425Z
+# 生成时间: 2026-12-01T15:14:36.538Z
 # 说明:控制台只打 ASCII 短标记,本文件是同一份输出的 UTF-8 版本(失败详情看这里)
 
 === 状态轨迹 ===
   init         phase=intro  bt=0 coef=1 dev=0 ach=0 attrs={"caifu":40,"caixue":40,"weiji":10} btn="回溯" locked=false aria=null can=true
-  进回合          phase=event  bt=0 coef=1 dev=0 ach=0 attrs={"caifu":40,"caixue":40,"weiji":10} btn="回溯" locked=false aria=null can=true
-  打出变化后        phase=settle bt=0 coef=1 dev=0 ach=0 attrs={"caifu":40,"caixue":47,"weiji":12} btn="回溯" locked=false aria=null can=true
-  解锁成就后        phase=settle bt=0 coef=1 dev=0 ach=1 attrs={"caifu":40,"caixue":47,"weiji":12} btn="回溯" locked=false aria=null can=true
-  确认框          phase=settle bt=0 coef=1 dev=0 ach=1 attrs={"caifu":40,"caixue":47,"weiji":12} btn="回溯" locked=false aria=null can=true
+  进回合          phase=round  bt=0 coef=1 dev=0 ach=0 attrs={"caifu":40,"caixue":40,"weiji":10} btn="回溯" locked=false aria=null can=true
+  打出变化后        phase=round  bt=0 coef=1 dev=0 ach=0 attrs={"caifu":28,"caixue":40,"weiji":6} btn="回溯" locked=false aria=null can=true
+  解锁成就后        phase=round  bt=0 coef=1 dev=0 ach=1 attrs={"caifu":28,"caixue":40,"weiji":6} btn="回溯" locked=false aria=null can=true
+  确认框          phase=round  bt=0 coef=1 dev=0 ach=1 attrs={"caifu":28,"caixue":40,"weiji":6} btn="回溯" locked=false aria=null can=true
   确认回溯后        phase=intro  bt=1 coef=0.98 dev=0 ach=1 attrs={"caifu":40,"caixue":40,"weiji":10} btn="回溯" locked=true aria=true can=false
   二次点击         phase=intro  bt=1 coef=0.98 dev=0 ach=1 attrs={"caifu":40,"caixue":40,"weiji":10} btn="回溯" locked=true aria=true can=false
 

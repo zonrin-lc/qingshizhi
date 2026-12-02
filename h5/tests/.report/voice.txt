@@ -1,50 +1,48 @@
 # voice
-# 生成时间: 2026-11-30T01:47:13.105Z
+# 生成时间: 2026-12-01T15:17:56.898Z
 # 说明:控制台只打 ASCII 短标记,本文件是同一份输出的 UTF-8 版本(失败详情看这里)
 
 
 === 运行时行为 ===
-  ok    c0 入局拉到了章首配音
+  ok    c0 从本地包加载(200)
+  ok    入局拉了 index.json(200,只拉一次)
+  ok    后台开始补 CDN 分章包
+  ok    每个 CDN 包只下一次
+  ok    CDN 包请求 200 且未失败
+  ok    c0 入局即有配音在播(blob:)
   ok    能走到 c1(真实链路)
-  ok    进 c1 拉到了配音
-  ok    只拉 opus 一种格式
-  ok    配音请求全部 200
-  ok    MIME 正确
-  ok    拉的是配音切片(intro/事件id)
-  ok    URL 带构建 hash
-  ok    配音请求是串行的(同时在途 ≤ 1)
-  ok    配音请求都有正常的起止时刻
+  ok    c1 配音元素仍在
   ok    audio 元素已挂载
   ok    BGM 存在且音量正常
-  ok    c1 有配音正在播
   ok    页面进后台 → 配音暂停
   ok    回前台 → 配音续播
-  ok    退出后不再拉新配音
   ok    退出后语音已掐断
-  ok    17/17 项通过
+  ok    13/13 项通过
 
 === 控制台干净 ===
   ok    无错误
   ok    1/1 项通过
 
 === 构建产物 ===
-  ok    配音产物已构建
-  ok    配音切片数与 TTS 源一致
-  ok    含章首 intro 切片
-  ok    含主线事件切片(N-N)
-  ok    含章末事件切片(cj-*)
-  ok    含抉择卡切片(choice_*-ACT-*)
-  ok    含抉择卡结算切片(choice_*_oN)
-  ok    含结局切片(ending_E*)
-  ok    含结局变体切片(ending_E*_*)
-  ok    含危机切片(crisis_C-*)
-  ok    含危机结算切片(crisis_*_oN)
-  ok    含历史修正切片(corr_N)
-  ok    不含主线选项结算切片(N-N_oN)
-  ok    不含旧的逐段切片(_sN)
+  ok    dist 无散装配音切片(配音只以 c0 包形式进包)
   ok    BGM 产物存在且不少于 11 首
-  ok    配音与 BGM 没有混在同一命名空间
-  ok    配音只出 webm 单格式(无 m4a)
-  ok    单条 opus 均值在预算内(≤260 KB)
-  ok    单条 opus 最大 ≤512 KB
-  ok    19/19 项通过
+  ok    散装音频只出 webm 单格式(无 m4a)
+  ok    12 本剧本的 c0 包全部进 dist
+  ok    voice-packs/index.json 存在
+  ok    index.json 覆盖全部剧本且每本都有 c0 + _shared
+  ok    全部 pack 文件齐全且大小与 index 一致
+  ok    李斯 c0/_shared 头可解析且切片数与 index 一致
+  ok    全部切片偏移在 pack 范围内
+  ok    c0 含章首 intro
+  ok    c0 含主线事件(N-N)
+  ok    章内含章末事件(cj-*)
+  ok    _shared 含抉择卡(choice_*-ACT-*)
+  ok    _shared 含抉择卡结算(choice_*_oN)
+  ok    _shared 含结局(ending_E*)
+  ok    _shared 含结局变体(ending_E*_*)
+  ok    _shared 含危机(crisis_C-*)
+  ok    _shared 含危机结算(crisis_*_oN)
+  ok    _shared 含历史修正(corr_N)
+  ok    不含主线选项结算(N-N_oN)
+  ok    不含旧的逐段切片(_sN)
+  ok    21/21 项通过
