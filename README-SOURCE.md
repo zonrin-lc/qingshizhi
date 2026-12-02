@@ -6,9 +6,8 @@
 
 > ⚠️ **载体已转向 H5,Lua 版已下线。** 游戏逻辑跑在 `h5/`(Vite + TypeScript),
 > 规则真源是 `prot/engine.js`。Lua / UrhoX 版(`scripts/`、`prot/lua/`、Lua 侧门禁脚本)
-> 已于 2026-10-21 整体封存进 [`封存/lua-2026-10-21/`](封存/lua-2026-10-21/),
-> 详见该目录的 [`封存说明.md`](封存/lua-2026-10-21/封存说明.md)
-> 与 [`docs/封存说明-2026-10-12.md`](docs/封存说明-2026-10-12.md)(当年从 Lua 切到 H5 的那一次)。
+> 于 2026-10-21 封存、2026-12-02 从仓库移除(git 历史可查,`git log -- 封存/`),
+> 转向始末见 [`docs/封存说明-2026-10-12.md`](docs/封存说明-2026-10-12.md)。
 
 ## 目录
 
@@ -34,11 +33,7 @@
       balance-sim.js      平衡模拟
       path-stats.js        路径统计
 
-    封存/lua-2026-10-21/  ← 已下线的 Lua 引擎版(只读,不再维护)
-      scripts/             封存的 Lua 工程(引擎 / UI / 五本剧本数据 / FROZEN.md)
-      prot/lua/            JSON→Lua 转换产物
-      prot/p1-*.js 等       Lua 侧生成与对拍门禁
-      封存说明.md           里面有什么、为什么下线、要恢复怎么弄
+    (Lua 封存目录 封存/lua-2026-10-21/ 已于 2026-12-02 从仓库移除,git 历史可查)
 
     assets/           ← 运行时资源
       ui/               界面素材 + 标志图标
@@ -66,7 +61,7 @@ cd h5 && npm run test:browser  # 浏览器验收 23 套(需真实 Chrome)
 
 ## 注意
 
-- **不要改 `封存/`** —— 已下线,只作历史参考
+- **Lua 封存内容已不在仓库** —— 只作历史参考,要回看用 `git log -- 封存/` 找到移除前的提交
 - `prot/lua-data/*.json` 是**现役数据真源**:改完记得跑
   `node prot/sync-data-js.js && node prot/verify-data-js.js`
 - `assets/` 下**只有白名单内的目录**会进包(见 `.project/resources.json`)
