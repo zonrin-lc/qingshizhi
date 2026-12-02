@@ -1,10 +1,10 @@
 # 《青史志》规则收口（1.0.1 · 单一事实源索引）
 
-> **项目版本号（唯一权威来源）**：`1.0.1`（当前实装版本，横屏双栏适配等能力已并入；规则层零改动）。本行即全库当前版本的定义处；`package.json` version 与 `prot/ui-core.js` APP_VERSION 均须等于此值（`test-ui-contract.js` 版本同步契约校验），文档里凡写「当前 vX」处亦须一致。
+> **项目版本号（唯一权威来源）**：`1.0.1`（当前实装版本，横屏双栏适配等能力已并入；规则层零改动）。本行即全库当前版本的定义处；`package.json` version 与 `prot/js/ui-core.js` APP_VERSION 均须等于此值（`test-ui-contract.js` 版本同步契约校验，实测读取的是 js/ 副本），文档里凡写「当前 vX」处亦须一致。
 > **各文档独立版本**（不并入项目版本，记录的是各自的交付进度）：UI 页面清单 v1.1、美术资产清单 v0.1/v0.2、美术设计计划、ui效果图 README。体系统一的口径见 GDD 附录 U.15 第七节。
 
-> 本文件是**索引**，不是第二份规格。一切以仓库根目录《青史志》游戏设计文档.md（下称 GDD）为准——本文件只把"改数值/规则时先看哪里"钉死，避免策划案、代码、测试三方口径漂移。
-> 引擎注释中的 `GDD x.y` / `GDD 附录 X` 引用均指向该文档。
+> 本文件是**索引**，不是第二份规格。GDD 实体的当前位置：`docs/prot/GDD-1.0.1.md`（整合全册：00–10 章 + 附录 A/B/C，下称 GDD）与 `docs/gdd/`（同内容的按章分册，00–10 章 + 附录 A/B；附录 C「工程现状核对」仅见整合版）——本文件只把"改数值/规则时先看哪里"钉死，避免策划案、代码、测试三方口径漂移。
+> 引擎注释中的 `GDD x.y` 章节号按上述文档的章节编号解读；`GDD 附录 C/D/I/J/N/O/P/Q/R/S/T/U` 等**字母附录**引用指向《青史志》游戏设计文档（工程参考版），该文档实体已不在仓库内（2026-12-02 核查确认从未入库），核对时以本表与 docs/gdd 正文为准。
 
 ## 规则归属速查
 
@@ -22,14 +22,14 @@
 | **回溯=真章首快照**（含牌堆/际遇计数/章首注记/coef/跳过标记） | GDD 6.4（v2.0.5 补全，快照字段见 `makeSnapshot`） | `engine.js` makeSnapshot/backtrack/_buildChapterDeck |
 | **终局不可撤销**（结局页无回溯） | GDD 6.4（v2.0.5 补） | `engine.js` canBacktrack（`phase==='ending'` 拒收）· `js/ui-ending.js` |
 | 随机流（risk/event/corr 独立流，惰性派生，可注入） | GDD 附录 N.2 | `engine.js` _stream |
-| **回溯恢复历史状态，不恢复随机命运**（不存 rng 状态，章首重入不保证相同随机序列——设计原则） | GDD 附录 N.2 / P（本版定稿） | — |
+| **回溯恢复历史状态，不恢复随机命运**（回溯不存 rng 状态，章首重入不保证相同随机序列——设计原则；**跨会话存档自 v2.2.0 起相反**：rng/派生流状态随档存取，读档续接存档时刻的随机序列） | GDD 附录 N.2 / P（本版定稿）· v2.2.0 存档修订 | `engine.js` makeStateRng/makeLiveState/_importLive |
 | **读档不截断成就**（importSave = 快照 ∪ 已有，与 backtrack 同一语义） | GDD 6.4 · 附录 Q.2 | `engine.js` importSave |
 | **存档剧本身份绑定**（`scenKey` 校验，防跨剧本串档；旧档无此字段则放行） | GDD 6.4（v2.0.3 补） | `engine.js` exportSave/importSave |
 | **早退闸**（序章零代价退出须设 notflag 闸；李斯模式已推广至五剧本） | GDD 附录 D #26 · 附录 Q.7 | 五剧本 `*-data.js` 序章早退选项 `req` |
 | 结局评分公式（四维 0–100；**功业 = 权势×0.45 + 政绩×0.15 + 标记**；权重 30/30/20/20；总分允许破 100） | GDD 5.5 评分模型（v2.1.0 修订功业构成与存续权重） | `engine.js` 结局结算（gongye/cuncun/shiping/yingxiang） |
-| 评级（S/A/B/C/D 分数线，v2.1.0 **未动**） | GDD 5.5 评分模型 | 同上 |
+| 评级（中文十级词表：甲上/甲/甲下/乙上/乙/乙下/丙上/丙/丙下/丁；**前端 2026-10-26 起不展示，仅引擎内部字段与 balance-sim 诊断用**） | GDD 5.5 评分模型 · 04 章口径 #20 | 同上 |
 | **政绩经济**（卡侧供给须覆盖多章；每处语义为"建功/安民/治军/置官"） | GDD 附录 T.7 / T.8 + **附录 U.11**（v2.1.0 扩源与门槛可达性校准） | 五剧本 `*-data.js` `ACTIONS[].eff.attrs.zhengji` 与事件 `eff.attrs.zhengji`；`test-sim.js` #66 / 各剧本「政绩经济存在性」断言 |
-| 存档（**章首**存档点；硬核无存档；坏档清除回主页） | GDD 6.4（时点以 6.4 为准，5.4 已同步） | `js/ui-core.js`（`loadGameSave/clearGameSave` **须显式传 scenKey**）· `engine.js` exportSave/importSave |
+| 存档（v2.2.0 起为**当前时刻全量状态**（snapshot 章首快照 + live 轮次/相位/随机轨迹两件套），读档精确续玩；旧 v1 章首档兼容导入；硬核无存档；坏档清除回主页） | GDD 6.4（v2.2.0 时点修订） | `js/ui-core.js`（`loadGameSave/clearGameSave` **须显式传 scenKey**）· `engine.js` exportSave/importSave/_importLive |
 | 三难度（剧情/普通/硬核的数值与信息口径） | GDD 4.4 | 各数据文件 DIFFICULTY |
 | 硬核信息隐藏（属性状态词 / 掷骰只显档位词 / **行动卡说明去数字**） | GDD 4.4 · 附录 O.0（P0-2；卡面口径 v2.0.3 补） | `engine.js` riskTitle/cardDesc · `js/ui-round.js` · `js/*` hideAttrs 分支 |
 | 逆天反噬（偏离≥71 **每章一次**，池内随机；非概率闸门） | GDD 5.2 · 附录 D #7 | `engine.js` maybeRandom |
@@ -48,6 +48,10 @@
 | **死路线扫描**（结局格零出现须分诊：死路线 vs 策略盲区；**零出现 ≠ 不可达**） | GDD 附录 U.15 第五节 · 第六节（三次口径与「病催人老」通路） | `balance-sim.js --deadroute` · `test-keys.js` 病亡可达性体检 |
 | **「病催人老」通路**（大病每次行动 `age+1` → 年龄跨过更多 `AGE.bands` 档 → 衰减加重 → 体魄归零；病亡在高 INIT 体魄剧本里**唯一**的可达通路） | GDD 附录 U.15 第六节 · 附录 T.2 | `engine.js` `_tickIllness` 的 `age += 1`；`test-keys.js` 登记为不变式 |
 | **数据侧键名与路由合法性**（req 键 / to 目标 / flag 置位来源） | GDD 8 · 9（v2.0.6 扫描入库） | `test-keys.js`（静态扫描，与 `check()` 的未知键拒收互为对照） |
+
+### prot 根目录文件归属（2026-12-02 登记）
+
+prot 根仅作工具层：`package.json`、`engine.js`、`lua-data/`、测试与工具脚本。**UI 权威实现在 `prot/js/`**（`index.html` 与 `test-ui-contract.js` 均读 `js/` 副本），勿在根目录新增 `ui-*.js`。2026-12-02 已删除根目录 7 个陈旧副本（boot.js / ui-core.js / ui-ending.js / ui-event.js / ui-home.js / ui-overlays.js / ui-round.js），其中 ui-round.js 根副本已与 js/ 权威版分叉（79 行 vs 123 行），ui-core.js 等 6 份逐字节相同、无任何活引用。
 
 ## 修改纪律
 

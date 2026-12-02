@@ -10,7 +10,7 @@ const repoRoot = resolve(here, '..');
  * 版本号取 prot/package.json 的 version,不另立一份。
  *
  * prot/test-ui-contract.js 第 5 段已经在盯
- * prot/ui-core.js 的 APP_VERSION 必须等于 prot/package.json version。
+ * prot/js/ui-core.js 的 APP_VERSION 必须等于 prot/package.json version。
  * H5 再抄一份就会成为第三个可能漂移的地方 —— 那个契约上次就已经漂过了。
  * 构建时读一次注入,运行时没有第二次真相。
  */
@@ -40,7 +40,8 @@ export default defineConfig({
     alias: {
       '@engine': resolve(repoRoot, 'prot/engine.js'),
       // prot/lua-data 目录名里的 "lua" 是历史遗留(数据本身是 JSON):
-      // 它是现役剧本数据真源,Lua 引擎版已于 2026-10-21 下线(见 封存/lua-2026-10-21/)。
+      // 它是现役剧本数据真源,Lua 引擎版已于 2026-10-21 下线
+      // (封存目录 2026-12-02 出仓,git 历史可查)。
       '@data': resolve(repoRoot, 'prot/lua-data'),
     },
   },
