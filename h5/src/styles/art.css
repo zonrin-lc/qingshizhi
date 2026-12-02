@@ -606,8 +606,10 @@
 .stage__side .kv {
   display: grid;
   /* 值列 minmax:硬核模式不出数字、出四字状态词(2026-10-21 拍板),
-     固定 2.4em 放不下会折行;放宽到 auto 让词一气呵成,进度条(1fr)让位 */
-  grid-template-columns: 2.2em 1fr minmax(2.4em, auto);
+     固定 2.4em 放不下会折行;放宽到 auto 让词一气呵成,进度条(1fr)让位。
+     名列 2.2em→4em(2026-11-30):刘彻「股肱之信」、华佗「病家之信」等
+     四字属性名的末字被进度条盖住,加宽后完整显示;各行同一模板,进度条仍统一长度 */
+  grid-template-columns: 4em 1fr minmax(2.4em, auto);
   grid-template-areas: 'k m v';
   column-gap: var(--sp-sm);
   line-height: 1.4;
@@ -1103,8 +1105,9 @@
   }
   .stage__side .kv {
     display: grid;
-    /* 值列 minmax:硬核四字状态词不折行(2026-10-21 拍板),与桌面同口径 */
-    grid-template-columns: 2.2em 1fr minmax(2.4em, auto);
+    /* 值列 minmax:硬核四字状态词不折行(2026-10-21 拍板),与桌面同口径;
+       名列同步加宽到 4em(2026-11-30):四字属性名(股肱之信/病家之信)完整显示 */
+    grid-template-columns: 4em 1fr minmax(2.4em, auto);
     grid-template-areas: 'k m v';
     white-space: normal;
     /* 二拍:继续缩小;2026-10-21 拍板:稍稍增大一档 */

@@ -1,0 +1,263 @@
+/* ============================================================================
+ * 三国心愿投票页(未开卷朝代「三国」专属,2026-12-01 拍板)
+ *
+ * 视觉对齐朝代预告页(teaser.css):题头/定位句/金线同款令牌,
+ * 候选卡为可点卡片(点卡即投,单选,可改投)。
+ * 尺寸一律走 vh,跟随 1280×720 基准缩放;小字号统一 max(11px, Nvh) 兜底。
+ * ==========================================================================*/
+
+.vote {
+  flex: 1 1 auto;
+  min-height: 0;
+  align-self: stretch;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  overflow-y: auto;
+  scrollbar-width: none;
+  /* 顶距对齐 teaser(14vh):页首「选 择 剧 本」标题绝对定位于 top:3vh 且全屏居中,
+     宽屏下会落进右列上方,6vh 时题头与它相撞(2026-12-01 用户截图证实);
+     内容超出走 overflow 滚动 */
+  padding: 14vh 1vw 2vh;
+}
+.vote::-webkit-scrollbar {
+  display: none;
+}
+
+/* ---------- ① 题头:朝代大字 + 年代/英文 + 金线(对齐 teaser) ---------- */
+.vote__head {
+  display: flex;
+  align-items: flex-end;
+  gap: 2.2vh;
+}
+.vote__glyph {
+  font-family: var(--font-song);
+  font-weight: 900;
+  /* 两字朝代:字号比 teaser 的单字收敛,两行不要撞金线 */
+  font-size: 8vh;
+  line-height: 0.9;
+  color: var(--ink-heavy);
+  text-shadow: 0 2px 0 rgba(255, 255, 255, 0.5);
+  letter-spacing: 0.06em;
+}
+.vote__meta {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9vh;
+  padding-bottom: 1vh;
+}
+.vote__era {
+  font-size: max(11px, 1.9vh);
+  letter-spacing: 0.16em;
+  color: var(--gold);
+  font-weight: 700;
+}
+.vote__en {
+  font-size: max(11px, 1.3vh);
+  letter-spacing: 0.36em;
+  color: var(--ink-dim);
+}
+.vote__hline {
+  flex: 1 1 auto;
+  height: 1px;
+  margin-bottom: 2vh;
+  background: linear-gradient(90deg, #c6b492 0%, rgba(198, 180, 146, 0) 100%);
+}
+
+/* ---------- ② 定位句 + 规则注 ---------- */
+.vote__lede {
+  margin-top: 1.6vh;
+  font-family: var(--font-kai);
+  font-size: max(11px, 2vh);
+  line-height: 1.8;
+  letter-spacing: 0.05em;
+  color: var(--ink);
+}
+.vote__hi {
+  color: var(--red, #a4442f);
+  font-weight: 400;
+}
+.vote__note {
+  margin-top: 0.8vh;
+  font-family: var(--font-kai);
+  font-size: max(11px, 1.6vh);
+  letter-spacing: 0.14em;
+  color: var(--ink-dim);
+}
+
+/* ---------- ③ 候选卡网格 ---------- */
+.vote__grid {
+  display: grid;
+  /* 桌面按 15vh 落列;手机横屏 vh 太小会挤成七八列、引文碎行,
+     故最小列宽用 max(120px, 15vh) 兜底(780×360 下约 4 列) */
+  grid-template-columns: repeat(auto-fill, minmax(max(120px, 15vh), 1fr));
+  gap: 1.2vh;
+  margin-top: 1.8vh;
+}
+.vote__card {
+  position: relative;
+  cursor: pointer;
+  padding: 1.2vh 1.4vh;
+  background: rgba(255, 255, 255, 0.42);
+  border: 1px solid #d6c8ae;
+  border-radius: 1vh;
+  transition: box-shadow 0.18s ease, border-color 0.18s ease, transform 0.18s ease;
+}
+.vote__card:hover {
+  transform: translateY(-1px);
+  border-color: var(--gold, #b8965a);
+}
+.vote__card:focus-visible {
+  outline: 2px solid var(--gold-hi, #d8b96a);
+  outline-offset: 1px;
+}
+/* 选中态:与剧本卡同口径——只留金色细框,不带投影(2026-11-30 拍板) */
+.vote__card.is-pick {
+  border-color: var(--gold-hi, #d8b96a);
+  box-shadow: 0 0 0 1px var(--gold-hi, #d8b96a);
+  background: rgba(255, 250, 238, 0.62);
+}
+.vote__cbody {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4vh;
+}
+.vote__cname {
+  font-family: var(--font-song);
+  font-weight: 900;
+  font-size: max(12px, 2.1vh);
+  letter-spacing: 0.1em;
+  color: var(--ink-heavy);
+}
+.vote__cquote {
+  font-family: var(--font-kai);
+  font-size: max(11px, 1.4vh);
+  line-height: 1.5;
+  color: var(--ink-dim);
+}
+
+/* 「其他」提名卡:输入框替换引文位 */
+.vote__card--other {
+  cursor: default;
+}
+.vote__oinput {
+  width: 100%;
+  margin-top: 0.4vh;
+  padding: 0.5vh 0.8vh;
+  font-family: var(--font-kai);
+  font-size: max(11px, 1.5vh);
+  color: var(--ink);
+  background: rgba(255, 255, 255, 0.72);
+  border: 1px solid #d6c8ae;
+  border-radius: 0.6vh;
+}
+.vote__oinput:focus-visible {
+  outline: 2px solid var(--gold-hi, #d8b96a);
+  outline-offset: 0;
+}
+
+/* ---------- ④ 「其他」提交行 ---------- */
+.vote__orow {
+  display: flex;
+  align-items: center;
+  gap: 1.6vh;
+  margin-top: 1.6vh;
+}
+.vote__obtn {
+  flex-shrink: 0;
+}
+.vote__ohint {
+  font-family: var(--font-kai);
+  font-size: max(11px, 1.4vh);
+  letter-spacing: 0.1em;
+  color: var(--ink-dim);
+}
+
+/* ---------- ⑤ 心愿榜票型(投过票可见) ---------- */
+.vote__result {
+  margin-top: 2vh;
+  padding: 1.4vh 2vh 1.6vh;
+  background: rgba(255, 255, 255, 0.42);
+  border: 1px solid #d6c8ae;
+  border-radius: 1.2vh;
+}
+.vote__result:empty {
+  display: none;
+}
+.vote__rhint {
+  font-family: var(--font-kai);
+  font-size: max(11px, 1.6vh);
+  letter-spacing: 0.12em;
+  color: var(--ink-dim);
+  text-align: center;
+}
+.vote__rhead {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin-bottom: 1vh;
+}
+.vote__rtitle {
+  font-size: max(11px, 1.6vh);
+  letter-spacing: 0.2em;
+  color: var(--ink-soft);
+}
+.vote__rtotal {
+  font-family: var(--font-kai);
+  font-size: max(11px, 1.5vh);
+  letter-spacing: 0.08em;
+  color: var(--gold);
+  font-weight: 700;
+}
+.vote__rrows {
+  display: flex;
+  flex-direction: column;
+  gap: 0.7vh;
+}
+.vote__rrow {
+  display: grid;
+  /* 名字 | 进度条(2026-12-01 二拍:票数/占比文本摘除) */
+  grid-template-columns: 7.5vh 1fr;
+  align-items: center;
+  gap: 1.4vh;
+}
+.vote__rrow.is-pick .vote__rname {
+  color: var(--gold);
+  font-weight: 700;
+}
+.vote__rname {
+  font-family: var(--font-kai);
+  font-size: max(11px, 1.6vh);
+  letter-spacing: 0.08em;
+  color: var(--ink-heavy);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ---------- ⑥ 底注(对齐 teaser) ---------- */
+.vote__foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 2vh;
+}
+.vote__fhint {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.8vh;
+  font-size: max(11px, 1.5vh);
+  letter-spacing: 0.08em;
+  color: var(--ink-soft);
+}
+.vote__fdot {
+  width: 0.7vh;
+  height: 0.7vh;
+  border-radius: 50%;
+  background: var(--gold, #b8965a);
+}
+.vote__fnote {
+  font-size: max(11px, 1.4vh);
+  letter-spacing: 0.1em;
+  color: var(--ink-dim);
+}

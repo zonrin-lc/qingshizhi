@@ -10,8 +10,18 @@
 import type { AttrKey, Game } from '../../types/scenario';
 import { rafNow, subscribeFrame } from '../game/raf';
 
-/** 顺时针自正上方:突破 → 武力 → 才学 → 谋略 → 辩才 */
-const AXES: AttrKey[] = ['tupo', 'wuli', 'caixue', 'moulue', 'biancai'];
+/** 自身属性候选轴,顺时针自正上方:体魄 → 武力 → 学识 → 韬略 → 辩才 */
+const ALL_AXES: AttrKey[] = ['tupo', 'wuli', 'caixue', 'moulue', 'biancai'];
+
+/**
+ * 按剧本实际数据取轴(2026-11-30 修):辩才只有李斯本有,
+ * 其余剧本 ATTRS 里没有该轴——以前固定五轴,缺轴剧本雷达上挂一个「辩才 0」。
+ * 现在李斯五边形、其余剧本四边形;ATTR_NAMES 里的遗留键不再误显。
+ */
+function axesOf(game: Game): AttrKey[] {
+  const have = new Set((game.d.ATTRS ?? []).map((a) => a.k));
+  return ALL_AXES.filter((k) => have.has(k));
+}
 
 const SIZE = 240;
 const CX = SIZE / 2;
@@ -19,15 +29,16 @@ const CY = SIZE / 2 + 6;
 /** 外接圆半径:留出标签空间 */
 const R = 74;
 
-/** 极坐标 → 直角坐标。angle 从正上方起,顺时针。 */
-function pt(i: number, ratio: number): [number, number] {
-  const a = (Math.PI * 2 * i) / AXES.length - Math.PI / 2;
+/** 极坐标 → 直角坐标。angle 从正上方起,顺时针。n 为轴数(4 或 5)。 */
+function pt(i: number, ratio: number, n: number): [number, number] {
+  const a = (Math.PI * 2 * i) / n - Math.PI / 2;
   return [CX + Math.cos(a) * R * ratio, CY + Math.sin(a) * R * ratio];
 }
 
 /** 若干比例点连成多边形字符串 */
 function poly(ratios: number[]): string {
-  return ratios.map((r, i) => pt(i, r).map((n) => n.toFixed(1)).join(',')).join(' ');
+  const n = ratios.length;
+  return ratios.map((r, i) => pt(i, r, n).map((v) => v.toFixed(1)).join(',')).join(' ');
 }
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -44,11 +55,14 @@ function svg<K extends keyof SVGElementTagNameMap>(tag: K, attrs: Record<string,
  * @param values 旧值覆盖(2026-10-18 拍板):飞字落定前右栏保持旧值——
  *   表内的轴用旧值画,落定了就从表里放出来;表空传 undefined 即全取现值
  */
-export function renderRadar(game: Game, values?: Partial<Record<AttrKey, number>>): SVGSVGElement {  const root = svg('svg', {
+export function renderRadar(game: Game, values?: Partial<Record<AttrKey, number>>): SVGSVGElement {
+  const AXES = axesOf(game);
+  const n = AXES.length;
+  const root = svg('svg', {
     class: 'radar',
     viewBox: `0 0 ${SIZE} ${SIZE + 8}`,
     role: 'img',
-    'aria-label': '自身五维',
+    'aria-label': `自身${n}维`,
   });
 
   // 网格圈:1/5 ~ 5/5
@@ -64,8 +78,8 @@ export function renderRadar(game: Game, values?: Partial<Record<AttrKey, number>
     );
   }
   // 轴线
-  for (let i = 0; i < AXES.length; i += 1) {
-    const [x, y] = pt(i, 1);
+  for (let i = 0; i < n; i += 1) {
+    const [x, y] = pt(i, 1, n);
     root.append(svg('line', {
       x1: String(CX), y1: String(CY),
       x2: x.toFixed(1), y2: y.toFixed(1),
@@ -86,13 +100,13 @@ export function renderRadar(game: Game, values?: Partial<Record<AttrKey, number>
     'stroke-linejoin': 'round',
   }));
   AXES.forEach((_, i) => {
-    const [x, y] = pt(i, ratios[i] ?? 0);
+    const [x, y] = pt(i, ratios[i] ?? 0, n);
     root.append(svg('circle', { cx: x.toFixed(1), cy: y.toFixed(1), r: '2.6', class: 'radar__dot' }));
   });
 
   // 标签:属性名在外圈,数值印在名下方(对齐参考图「突破 / 72」的双行排布)
   AXES.forEach((k, i) => {
-    const [x, y] = pt(i, 1.22);
+    const [x, y] = pt(i, 1.22, n);
     const name = svg('text', { x: x.toFixed(1), y: (y - 7).toFixed(1), class: 'radar__label radar__label--name' });
     name.textContent = game.d.ATTR_NAMES[k] ?? k;
     root.append(name);
@@ -112,6 +126,8 @@ export function renderRadar(game: Game, values?: Partial<Record<AttrKey, number>
  * 无变化、或系统开了「减少动态效果」时退化为直接出终值。
  */
 export function renderRadarTween(game: Game, from?: Partial<Record<AttrKey, number>>): SVGSVGElement {
+  const AXES = axesOf(game);
+  const n = AXES.length;
   const root = renderRadar(game);
   const toRatios = AXES.map((k) => ratioOf(game, k));
   const fromRatios = AXES.map((k) => {
@@ -125,7 +141,7 @@ export function renderRadarTween(game: Game, from?: Partial<Record<AttrKey, numb
   const data = root.querySelector<SVGPolygonElement>('.radar__data');
   const dots = root.querySelectorAll<SVGCircleElement>('.radar__dot');
   const labels = root.querySelectorAll<SVGTextElement>('text.radar__label--val');
-  if (!data || dots.length !== AXES.length) return root;
+  if (!data || dots.length !== n) return root;
 
   const DUR = 380;
   // 走共享调度器:时间基准取虚拟时钟(页面不可见时停走),
@@ -141,7 +157,7 @@ export function renderRadarTween(game: Game, from?: Partial<Record<AttrKey, numb
     const rs = fromRatios.map((r, i) => r + ((toRatios[i] ?? 0) - r) * e);
     data.setAttribute('points', poly(rs));
     dots.forEach((d, i) => {
-      const [x, y] = pt(i, rs[i] ?? 0);
+      const [x, y] = pt(i, rs[i] ?? 0, n);
       d.setAttribute('cx', x.toFixed(1));
       d.setAttribute('cy', y.toFixed(1));
     });
@@ -167,4 +183,4 @@ function ratioOf(game: Game, k: AttrKey): number {
   return Math.max(0, Math.min(1, (game.attrs[k] ?? 0) / max));
 }
 
-export { AXES as RADAR_AXES };
+export { ALL_AXES as RADAR_AXES };

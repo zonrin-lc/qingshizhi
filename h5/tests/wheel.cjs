@@ -68,16 +68,18 @@ const { withPage, report, sleep } = require('./lib/harness.cjs');
         await sleep(300);
       }
       checks.push(['巡游自动切换了朝代(' + firstDyn + '→' + autoDyn + ')', autoDyn !== firstDyn]);
-      // 巡游顺序固定为朝代正序的下一个:秦→汉→唐→宋→明→秦…
-      const ORDER = ['秦', '汉', '唐', '宋', '明'];
+      // 巡游顺序固定为朝代正序的下一个:秦→汉→三国→唐→宋→明→秦…
+      const ORDER = ['秦', '汉', '三国', '唐', '宋', '明'];
       const expectNext = ORDER[(ORDER.indexOf(firstDyn) + 1) % ORDER.length];
       checks.push(['切换顺序是朝代正序(应是 ' + expectNext + ')', autoDyn === expectNext]);
 
-      // 自动选中的朝代:已开卷(秦/汉)出剧本卡,未开卷(唐/宋/明)出预告页(2026-10-25 汉开卷后分流)
+      // 自动选中的朝代:已开卷(秦/汉)出剧本卡,三国出投票页,其余(唐/宋/明)出预告页
       if (autoDyn === '汉') {
         checks.push(['汉开卷:右栏出现 7 张剧本卡', await evaluate(`document.querySelectorAll('.selright .scard2').length`) === 7]);
       } else if (autoDyn === '秦') {
         checks.push(['秦开卷:右栏出现 5 张剧本卡', await evaluate(`document.querySelectorAll('.selright .scard2').length`) === 5]);
+      } else if (autoDyn === '三国') {
+        checks.push(['三国挂心愿投票页 .vote', await evaluate(`!!document.querySelector('.selright .vote')`)]);
       } else {
         checks.push(['右栏出现预告页 .teaser', await evaluate(`!!document.querySelector('.selright .teaser')`)]);
       }

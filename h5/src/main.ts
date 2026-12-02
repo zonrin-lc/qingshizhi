@@ -13,6 +13,7 @@ import './styles/art.css';
 import './styles/menu.css';
 import './styles/select.css';
 import './styles/teaser.css';
+import './styles/vote.css';
 import './styles/save.css';
 import './styles/gallery.css';
 import './styles/settings.css';
@@ -25,7 +26,7 @@ import { buildShell, renderSide, setBg, setDeco, wireBack } from './shell/shell'
 import { Session } from './game/session';
 import { diagnostics, diagnosticsText, installDiagnostics } from './game/diagnostics';
 import { bgm } from './game/audio';
-import { voice } from './game/voice';
+import { ensureVoiceFor, voice } from './game/voice';
 import { renderMenu, type MenuPage } from './ui/menu';
 import { renderSelectPage, type SelectPage } from './ui/select';
 import { renderSettingsPage, syncFromStorage, type SettingsPage } from './ui/settings';
@@ -316,6 +317,9 @@ async function start(shell: ReturnType<typeof buildShell>): Promise<void> {
         const g = await buildFrom(a);
         if (tk !== navToken) return; // 等数据期间玩家已去别的页面
         if (!g) { toast('自动存档已失效,无法继续'); return; }
+        // c0 配音在包内秒级可得,其余章后台补齐;失败就无配音入局,不阻塞
+        await ensureVoiceFor(a.scenKey);
+        if (tk !== navToken) return; // 等语音期间玩家已去别的页面
         mountGame(a.scenKey, a.diffKey, g, true, a.roundNo ?? 0, a.ui);
         toast(`已继续「${a.chapterTitle}」${fmtRound(a.roundNo)}`);
       })();
@@ -426,6 +430,9 @@ async function start(shell: ReturnType<typeof buildShell>): Promise<void> {
           const g = await buildFrom(s);
           if (tk !== navToken) return; // 等数据期间玩家已离开存档页
           if (!g) { toast('存档校验未通过,已拒收'); return; }
+          // c0 配音在包内秒级可得,其余章后台补齐;失败就无配音入局,不阻塞
+          await ensureVoiceFor(s.scenKey);
+          if (tk !== navToken) return; // 等语音期间玩家已离开存档页
           goGame(s.scenKey, s.diffKey, g, s.roundNo ?? 0, s.ui);
           toast(`已读取「${s.chapterTitle}」${fmtRound(s.roundNo)}`);
         })();
@@ -458,6 +465,10 @@ async function start(shell: ReturnType<typeof buildShell>): Promise<void> {
       const data = await loadScenario(key);
       if (tk !== navToken) return; // 等数据期间玩家已去别的页面
       if (!data) { selectPage?.setEntering(false); toast('剧本数据加载失败'); goSelect(); return; }
+      // c0 配音在包内秒级可得,其余章后台补齐(2026-11-30 二次改版);
+      // 失败就无配音入局,不阻塞
+      await ensureVoiceFor(key);
+      if (tk !== navToken) return; // 等语音期间玩家已去别的页面
       const g = new engine.Game(data as never, diff);
       injectCollection(g); // 开局灌入跨局收藏(对齐 Lua home.lua newGame)
       mountGame(key, diff, g);

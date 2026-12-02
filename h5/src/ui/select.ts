@@ -20,21 +20,24 @@ import { nextFrame } from '../game/raf';
 import { backBtn, brandLogo, el, lbl, vText } from './kit';
 import { sfx } from '../game/sfx';
 import { renderTeaser } from './teaser';
+import { renderSanguoVote } from './sanguo-vote';
 import { createWheel, type WheelHandle } from './wheel';
 
 import wheelRing from '../assets/lua/wheel-ring.webp';
 import archQin from '../assets/lua/arch-qin.webp';
 import archHan from '../assets/lua/arch-han.webp';
+import archSanguo from '../assets/lua/arch-sanguo.webp';
 import archTang from '../assets/lua/arch-tang.webp';
 import archSong from '../assets/lua/arch-song.webp';
 import archMing from '../assets/lua/arch-ming.webp';
 import scenPlate from '../assets/lua/scen-plate.webp';
 import vortexImg from '../assets/lua/vortex-gold.webp';
 
-/** 与 Lua home.lua 的 DYNASTIES 一致;秦五本、汉七本(2026-10-25 开卷) */
+/** 朝代轮盘;秦五本、汉七本(2026-10-25 开卷);三国剧本考据中,右列挂心愿投票页(2026-12-01) */
 const DYNASTIES = [
   { name: '秦', era: '前 221 — 前 207', hasData: true },
   { name: '汉', era: '前 202 — 220', hasData: true },
+  { name: '三国', era: '220 — 280', hasData: false },
   { name: '唐', era: '618 — 907', hasData: false },
   { name: '宋', era: '960 — 1279', hasData: false },
   { name: '明', era: '1368 — 1644', hasData: false },
@@ -46,7 +49,7 @@ function scenOfDynasty(dyn: string): ScenarioEntry[] {
 }
 
 const ARCH: Record<string, string> = {
-  秦: archQin, 汉: archHan, 唐: archTang, 宋: archSong, 明: archMing,
+  秦: archQin, 汉: archHan, 三国: archSanguo, 唐: archTang, 宋: archSong, 明: archMing,
 };
 
 /** 剧本封面:统一走 data/covers.ts 的 coverOf(2026-11-28;此前本文件私抄一份,汉七本全是「立绘待补」) */
@@ -220,9 +223,14 @@ export function renderSelectPage(
     allHintEl = null;
     const cur = DYNASTIES[dynIdx]!;
 
-    // 未开卷朝代(唐/宋/明):整列换成朝代预告页(2026-10-16 拍板,见 ui/teaser.ts),
+    // 未开卷朝代:三国挂心愿投票页(2026-12-01 拍板,见 ui/sanguo-vote.ts);
+    // 唐/宋/明整列换成朝代预告页(2026-10-16 拍板,见 ui/teaser.ts),
     // 剧本卡条与难度/入局横排条一律不渲染。
     if (!cur.hasData) {
+      if (cur.name === '三国') {
+        right.append(renderSanguoVote());
+        return;
+      }
       const teaser = renderTeaser(cur.name);
       if (teaser) right.append(teaser);
       return;

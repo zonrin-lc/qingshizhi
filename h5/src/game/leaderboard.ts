@@ -1,8 +1,11 @@
 /**
- * TapTap 排行榜桥(2026-11-24 接入):图鉴收集榜。
+ * TapTap 排行榜桥(2026-11-24 接入):图鉴收集榜 + 三国心愿榜(2026-12-01 增)。
  *
- * 榜单 = 服务端经 MCP 创建并发布(图鉴收集榜,always/numeric/desc/best),
- * 客户端只干两件事:上报分数(submitScores)、打开容器榜页(openLeaderboard)。
+ * 榜单 = 服务端经 MCP 创建并发布(图鉴收集榜 always/numeric/desc/best;
+ * 心愿榜 always/numeric/desc/latest),
+ * 客户端只干两件事:上报分数(submitScores)、打开容器榜页(openLeaderboard,
+ * 仅图鉴收集榜用;心愿榜不在游戏里开榜页,纯当投票箱)。
+ * 心愿投票:submitVote(code),编码口径见 VOTE_CODE_OTHER 上方注释。
  *
  * 分数口径:全剧本「成就 + 词条 + 结局」图鉴解锁数合计
  * (数据源同图鉴页,即 collection.ts 的跨局收藏;结局按达成种数,不乘次数)。
@@ -97,19 +100,20 @@ export function leaderboardAvailable(): boolean {
  * 回调风格包 Promise:排行榜的回调形态是 callback.{onSuccess,onFailure},
  * 与云存档的 success/fail 不同,tapcloud 的 call() 包不了,这里单写一份。
  * 容器偶发不回调(弱网/抖动):15s 超时兜底,迟到的回调不再受理。
+ * 泛型 T = onSuccess 的载荷类型(submitScores/openLeaderboard 的回调是 unknown,load 系有具体结构)。
  */
-function callRank(
-  register: (cb: { onSuccess: () => void; onFailure: (code: number, msg: string) => void }) => void,
-): Promise<void> {
+function callRank<T = unknown>(
+  register: (cb: { onSuccess: (res?: T) => void; onFailure: (code: number, msg: string) => void }) => void,
+): Promise<T | undefined> {
   return new Promise((resolve, reject) => {
     const timer = window.setTimeout(
       () => reject(Object.assign(new Error('tap 排行榜 api 无响应'), { timeout: true })),
       15000,
     );
     register({
-      onSuccess: () => {
+      onSuccess: (res?: T) => {
         window.clearTimeout(timer);
-        resolve();
+        resolve(res);
       },
       onFailure: (code, msg) => {
         window.clearTimeout(timer);
@@ -197,6 +201,123 @@ async function submitNow(): Promise<boolean> {
   }
 }
 
+/* ---------------- 三国心愿投票上报(2026-12-01) ---------------- */
+
+/** 三国心愿榜客户端 ID(MCP 创建并发布;数据库 ID 24643 仅后台用) */
+const VOTE_LEADERBOARD_ID = 'wupolht26e06ev8tyz';
+/** 心愿上报元数据键:记「已报上去的候选编码」 */
+const VOTE_META_KEY = 'qingshi.vote.rank.v1';
+
+/**
+ * 候选编码口径(2026-12-01 二拍:每人最多 3 票,单条成绩改存位掩码):
+ * - 新格式:score = VOTE_MASK_MARKER | 位掩码;第 i 位(0 起)= 第 i+1 个预设候选
+ *   (顺序同 sanguo-vote.ts 的 CANDIDATES),第 13 位 = 「其他」自由提名;
+ * - 旧格式(二拍前的单选票,无标记位):score 直接是编码,1-13 = 预设,99 = 其他;
+ * 「其他」的自由文本只留本机(qingshi.vote.v1),榜单只记编码。
+ * 服务端 calc_type=latest:改投即覆盖,天然契合「每人限记三份、可随时改投」。
+ */
+export const VOTE_CODE_OTHER = 99;
+/** 位掩码标记位:带它的 score 按掩码解码,不带的按旧版单选编码解码 */
+export const VOTE_MASK_MARKER = 1 << 20;
+/** 掩码里「其他」票的位 */
+const VOTE_MASK_OTHER_BIT = 1 << 13;
+
+function readVoteMeta(): number {
+  try {
+    const v = Number(localStorage.getItem(VOTE_META_KEY));
+    return Number.isFinite(v) ? v : 0;
+  } catch { return 0; }
+}
+
+/**
+ * 心愿投票上报(尽力而为,不阻塞 UI):
+ * 同码已报过就不再打扰平台;失败不动元数据,
+ * 下次进入投票页时渲染方会带票来对一遍,自然补报。容器外 no-op。
+ */
+export function submitVote(code: number): void {
+  if (!Number.isInteger(code) || code <= 0) return;
+  if (!leaderboardAvailable()) return;
+  if (readVoteMeta() === code) return;
+  const mgr = leaderboardMgr();
+  if (!mgr) return;
+  void callRank((cb) => mgr.submitScores({
+    scores: [{ leaderboardId: VOTE_LEADERBOARD_ID, score: code }],
+    callback: cb,
+  })).then(() => {
+    try { localStorage.setItem(VOTE_META_KEY, String(code)); } catch { /* 元数据写不进无碍 */ }
+  }).catch((e) => {
+    console.warn('[青史志] 心愿投票上报失败(下次进投票页补报):', e instanceof Error ? e.message : e);
+  });
+}
+
+/* ---------------- 心愿榜票型拉取(2026-12-01) ---------------- */
+
+/** 票型:总票数 + 各候选编码票数 */
+export interface VoteTally {
+  total: number;
+  counts: Map<number, number>;
+}
+
+/** 单页 200 条,最多翻 10 页(2000 票封顶,超出部分不计,防接口被拖垮) */
+const VOTE_TALLY_PAGE_CAP = 10;
+/** 票型缓存 TTL:投票后强制刷新,平时 30s 内复用 */
+const VOTE_TALLY_TTL_MS = 30_000;
+let voteTallyCache: { tally: VoteTally; at: number } | null = null;
+
+/**
+ * 拉取心愿榜票型(公开榜全量分页聚合)。
+ * 容器外/旧容器无 loadLeaderboardScores/拉取失败 → null,调用方静默降级。
+ * force=true 跳过缓存(投票后立即刷新票型)。
+ */
+export async function loadVoteTally(force = false): Promise<VoteTally | null> {
+  const mgr = leaderboardMgr();
+  if (!mgr || typeof mgr.loadLeaderboardScores !== 'function') return null;
+  if (!force && voteTallyCache && Date.now() - voteTallyCache.at < VOTE_TALLY_TTL_MS) {
+    return voteTallyCache.tally;
+  }
+  const load = mgr.loadLeaderboardScores.bind(mgr);
+  const counts = new Map<number, number>();
+  let total = 0;
+  let token: string | undefined;
+  try {
+    for (let page = 0; page < VOTE_TALLY_PAGE_CAP; page += 1) {
+      const res = await callRank<TapLeaderboardScoresRes>((cb) => load({
+        leaderboardId: VOTE_LEADERBOARD_ID,
+        continuationToken: token,
+        maxSize: 200,
+        collection: 'public',
+        callback: cb,
+      }));
+      for (const s of res?.scores ?? []) {
+        const raw = Math.trunc(s.score);
+        if (!Number.isInteger(raw) || raw <= 0) continue;
+        if (raw & VOTE_MASK_MARKER) {
+          // 新格式:位掩码,每位一票;空掩码(心愿全撤了)整票不计
+          const mask = raw & ~VOTE_MASK_MARKER;
+          if (mask === 0) continue;
+          total += 1;
+          for (let i = 0; i < 13; i += 1) {
+            if (mask & (1 << i)) counts.set(i + 1, (counts.get(i + 1) ?? 0) + 1);
+          }
+          if (mask & VOTE_MASK_OTHER_BIT) counts.set(VOTE_CODE_OTHER, (counts.get(VOTE_CODE_OTHER) ?? 0) + 1);
+        } else {
+          // 旧格式:单选编码 1-13 / 99
+          counts.set(raw, (counts.get(raw) ?? 0) + 1);
+          total += 1;
+        }
+      }
+      if (!res?.isTruncated || !res.nextContinuationToken) break;
+      token = res.nextContinuationToken;
+    }
+  } catch (e) {
+    console.warn('[青史志] 心愿榜票型拉取失败:', e instanceof Error ? e.message : e);
+    return null;
+  }
+  const tally: VoteTally = { total, counts };
+  voteTallyCache = { tally, at: Date.now() };
+  return tally;
+}
+
 /* ---------------- 打开榜页 ---------------- */
 
 /** 打开容器内置排行榜页(图鉴页「收 集 榜」按钮)。失败返回 false,调用方给提示 */
@@ -233,6 +354,9 @@ export function initLeaderboard(): void {
     report: scheduleSubmit,
     open: openBoard,
     meta: readMeta,
+    vote: submitVote,
+    voteMeta: readVoteMeta,
+    tally: loadVoteTally,
   };
   if (!leaderboardAvailable()) return;
 

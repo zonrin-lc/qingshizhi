@@ -115,6 +115,31 @@ interface TapLeaderboardManager {
       onFailure?: (code: number, msg: string) => void;
     };
   }): void;
+  /** 分页拉取榜单数据(2026-12-01 心愿榜票型用;旧容器可能没有,用前特性探测) */
+  loadLeaderboardScores?(opts: {
+    leaderboardId: string;
+    /** 上一页 response 的 nextContinuationToken;首页传空或不传 */
+    continuationToken?: string;
+    /** 每页条数,1-200,默认 200 */
+    maxSize?: number;
+    /** 榜单类型:'public' / 'friends'(好友需隐私授权) */
+    collection?: string;
+    /** 周期标识;永久榜传空或不传 */
+    periodToken?: string;
+    callback?: {
+      onSuccess?: (res: TapLeaderboardScoresRes) => void;
+      onFailure?: (code: number, msg: string) => void;
+    };
+  }): void;
+}
+
+/** loadLeaderboardScores 的 onSuccess 返回(只取业务用到的字段) */
+interface TapLeaderboardScoresRes {
+  scores?: Array<{ score: number }>;
+  /** 是否还有下一页 */
+  isTruncated?: boolean;
+  /** 下一页 token */
+  nextContinuationToken?: string;
 }
 
 /**

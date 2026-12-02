@@ -617,8 +617,9 @@
     gap: 2vw;
   }
   .seldiff__cap {
-    /* 14vw:三枚胶囊+漩涡+提示在 780×360 下恰好一行放下(2026-11-28 拍板,对齐 PC 横排) */
-    width: 14vw;
+    /* 12vw(2026-12-01 修,原 14vw):三枚胶囊+漩涡一行放不下会折行(开始掉第二行),
+       收窄后与漩涡恰好同行 */
+    width: 12vw;
     /* 命中区扩到 44px(2026-10-21 修):胶囊按 560:151 的比例只有 ~34px 高,
        手指一偏就选错难度。视觉尺寸不动,用 ::after 撑开可点区域。 */
     position: relative;
@@ -636,22 +637,23 @@
      共享位 .seldrawer__allhint 不再使用 */
   .seldiff__hint {
     display: block;
-    /* 与胶囊同宽(14vw),一行显示、超出省略(2026-11-28 拍板,原为多行换行) */
-    max-width: 14vw;
+    /* 与胶囊同宽(12vw)定位,但文字超宽时向两侧对称溢出、不裁切(2026-12-01 修:
+       省略号截断后「无限回溯」变成「无限…」,信息全丢;.seldiff 是居中 flex 列,
+       盒子仍 12vw 不影响胶囊间距,文字以胶囊为中心外溢,相邻提示隔着 2vw 列距撞不上) */
+    max-width: 12vw;
     font-size: var(--fs-cap);
     line-height: 1.35;
     white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    overflow: visible;
   }
   .seldrawer__allhint {
     display: none;
   }
   .seldrawer .selenter {
-    /* 缩小一点(2026-10-19 拍板):84→72px
+    /* 缩小一点(2026-10-19 拍板 84→72;2026-12-01 再收到 60,保难度+开始同一行)
        ⚠ 本文件有并行会话在写:23:50 曾出现重复的 84px 同名规则盖掉此值,改动前先读最新文件 */
-    width: 72px;
-    height: 72px;
+    width: 60px;
+    height: 60px;
     /* 与胶囊同一行(2026-11-28 拍板):order 排在 allhint 前,去掉竖排时代的顶距 */
     order: 2;
     margin: 0;
