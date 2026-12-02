@@ -181,23 +181,23 @@
     this.pendingEventId = null;
     this._skipRandom = false;
     // 百科图鉴与隐藏 NPC 值
-    this.gloss = [];             // 已解锁百科词条（回溯不重置，GDD 6.4）
-    // 主敌威胁/戒心（隐藏值，GDD 4.3；剧本经 HIDDEN 配置，李斯=赵高威胁度）
+    this.gloss = [];             // 已解锁百科词条（回溯不重置，GDD 06 章 6.5）
+    // 主敌威胁/戒心（隐藏值，GDD 05 章 5.1 字段表③；剧本经 HIDDEN 配置，李斯=赵高威胁度）
     this.zg = (this.d.HIDDEN && this.d.HIDDEN.init != null) ? this.d.HIDDEN.init : 30;
-    this.chapterDev = [];        // 本章偏离归因（章末结算页，GDD 5.4）
+    this.chapterDev = [];        // 本章偏离归因（章末结算页，GDD 03 章 3.2）
     this._corrShown = null;      // 本章触发的修正事件标题
-    this._backlashDone = false;  // 逆天段章中反噬，每章一次（GDD 5.2）
+    this._backlashDone = false;  // 逆天段章中反噬，每章一次（GDD 03 章 3.3）
     this._weijiClamp = 0;        // 非致命难度的危机 95 封顶记录（v2.0.6：如实并入章末差值）
     this._endEventsChecked = false;   // 章末事件池是否已按条件筛过（此前无初始化，靠 truthiness 跑）
     this._newAch = [];           // 最近一次结算新解锁的成就
     this._warns = [];            // 引擎告警（数据 typo 现场记录，v2.2.4；诊断用，不进结算/存档）
     this._crisisPlotPending = false; // 危机 70–89：本章待注入一次构陷际遇（GDD 4.1）
-    this.passedEvents = {};      // 本章已通过（choose 结算后离开）的剧本事件 id 集合（章内进度，GDD 3.3）
+    this.passedEvents = {};      // 本章已通过（choose 结算后离开）的剧本事件 id 集合（章内进度，GDD 05 章 5.4.2）
     this._chapterStartId = null; // 本章实际起始剧本事件（startAlt 解析后；进度分母口径用）
     this._burned = {};           // 险招失败烧毁的选项（章:eventId:idx → true，本章本事件内不可再试，GDD 附录 J）
     this._settledOpts = {};      // 已结算选项记账（章:eventId:idx → true，同一时间线内该选项不可复选，v2.2.4）
     this.xushi = false;          // 蓄势状态（v1.6）：下一次事件抉择险招 +10，抉择后清空
-    /* 激励视频广告计数（2026-10-25，GDD 商业化附录）：引擎只管计数与受理口径，
+    /* 激励视频广告计数（2026-10-25，GDD 06 章 6.9）：引擎只管计数与受理口径，
      * 播广告是 UI 层的事（引擎不引用 DOM/window/tap）。
      * revive 每局限 1 次；bt（追加回溯）/caifu（应急之财）按章计；reroll（险招重掷）
      * 按事件计（键 章:eventId）；boost（结算加成）每局限 1 次。
@@ -457,7 +457,7 @@
     return { rate: rate, roll: roll, success: roll <= rate, unmet: unmet };
   };
 
-  /* 掷骰结算标题（v1.6.1）：普通/剧情显示点数与成功率；硬核只显档位词（隐藏数值口径，GDD 4.4） */
+  /* 掷骰结算标题（v1.6.1）：普通/剧情显示点数与成功率；硬核只显档位词（隐藏数值口径，GDD 03 章 3.4） */
   Game.prototype.riskTitle = function (r) {
     if (!r || !r.risk) return '';
     var rk = r.risk;
@@ -526,7 +526,7 @@
         }
       }
     }
-    // GDD 4.1 章首持续结算：高值风险以"每章"粒度生效（危机正增量乘难度系数 diff.wj，GDD 4.4）
+    // GDD 4.1 章首持续结算：高值风险以"每章"粒度生效（危机正增量乘难度系数 diff.wj，GDD 03 章 3.4 / 04 章 4.3）
     // 失宠规则为朝堂语境（需"有君可失"）——剧本可经 PERSIST.junxinFrom 设定生效起始章、
     // PERSIST.junxinShichong=false 整体关闭（项羽：君心=天下人望，惩罚由诸侯离心 zg 承担）
     var wj = this.diff.wj, dWj;
@@ -537,8 +537,8 @@
     if (this.attrs.caifu <= 0) { this.attrs.shengwang = this._clampA('shengwang', this.attrs.shengwang - 5); this.introNotes.push('【门客散去】无钱养士，门前冷落——声望-5。'); }
     if (this.attrs.shengwang >= 80 && this.attrs.junxin < 40 && !this._once._gonggao) { this._once._gonggao = true; dWj = Math.round(10 * wj); this.attrs.weiji = this._clampA('weiji', this.attrs.weiji + dWj); this.introNotes.push('【功高震主】你的名望已越过人臣的界限——危机+' + dWj + '。'); }
     if (this.attrs.caifu >= this.attrMax('caifu') * 0.9 && !this._once._jiyu) { this._once._jiyu = true; dWj = Math.round(8 * wj); this.attrs.weiji = this._clampA('weiji', this.attrs.weiji + dWj); this.introNotes.push('【宗室觊觎】你的家产引来了宗室的目光——危机+' + dWj + '。'); }
-    // GDD 4-5-A 设计备注：污名·焚书（wu_fenshu）——士人集团永久敌意。第五/六章章首兑现：
-    // 首次入章一次性警示，此后每章声望-3 持续侵蚀（声望非危机，不乘难度系数，GDD 4.4 口径）
+    // GDD 4-5-A 设计备注（工程参考版编号，文档未入库）：污名·焚书（wu_fenshu）——士人集团永久敌意。第五/六章章首兑现：
+    // 首次入章一次性警示，此后每章声望-3 持续侵蚀（声望非危机，不乘难度系数，GDD 03 章 3.4 口径）
     if (this.flags.wu_fenshu && idx >= 5) {
       if (!this._once._wfsWarn) { this._once._wfsWarn = true; this.introNotes.push('【污名·焚书】士林至今以焚书之议罪你——辩白无用，这份敌意会伴你走到局终。'); }
       this.attrs.shengwang = this._clampA('shengwang', this.attrs.shengwang - 3);
@@ -549,7 +549,7 @@
     this._corrShown = null;
     this._backlashDone = false;
     this.summaryView = null;   // 上一章的结算视图不跨入新章
-    this.passedEvents = {};   // 章内进度（GDD 3.3）随章重置
+    this.passedEvents = {};   // 章内进度（GDD 05 章 5.4.2）随章重置
     this._settledOpts = {};   // 已结算选项记账随章重置（v2.2.4；键含章号，重置只为省内存/防串章）
     /* 蓄势随章清空（v2.2.4）：xushi 此前只在 choose() 与 backtrack() 里清。
      * 若一章以「关键事件无可解锁选项」的强制收束路径结束（playCard 的 key 分支、
@@ -587,7 +587,7 @@
       this.eventId = dev0.id;
     } else if (this.diffKey === 'hardcore' && this.flags.tanmo && !this._once._tanmo_qs &&
                idx >= 4 && idx <= 5 && this.d.CRISIS_EVENTS && this.d.CRISIS_EVENTS.qingsuan) {
-      // GDD 8 章 2-4-C 设计备注：持【贪墨】在硬核难度下触发后续清算事件（第四/五章章首，
+      // GDD 8 章 2-4-C 设计备注（工程参考版编号，文档未入库）：持【贪墨】在硬核难度下触发后续清算事件（第四/五章章首，
       // 一次性，复用危机事件的插入/RETURN 机制，_tanmo_qs 防重；死亡判定优先于清算）
       this._once._tanmo_qs = true;
       this.pendingEventId = start;
@@ -646,7 +646,7 @@
     };
   };
 
-  /* 章内进度（GDD 3.3）：done = 本章已通过（choose 结算后离开）的剧本事件数，
+  /* 章内进度（GDD 05 章 5.4.2）：done = 本章已通过（choose 结算后离开）的剧本事件数，
    * total = 本章 events 数；startAlt 条件起点跳过了 ch.start 指向的事件（如未获密报则 3-0
    * 不出现），分母相应减一。际遇/危机插入（currentRandom 非空）与章末事件不计。 */
   Game.prototype.chapterProgress = function () {
@@ -740,7 +740,7 @@
         // 治病卡（v1.8）：数据不在 ACTIONS，由 ILLNESS 配置现组（UI 按普通行动卡渲染）
         if (self.d.ILLNESS) a = { id: '__cure__', name: '求医问药',
           desc: (self.ill && self.ill.type === 'major' ? '沉疴非药石不起——' : '小病亦不可拖——') + '延医诊治（财富-' + self.d.ILLNESS.cost + '）',
-          // 硬核隐藏：药资数字不外露（数值口径见 GDD 4.4），改由 cardDesc 统一改写
+          // 硬核隐藏：药资数字不外露（数值口径见 GDD 03 章 3.4），改由 cardDesc 统一改写
           descHidden: (self.ill && self.ill.type === 'major' ? '沉疴非药石不起——' : '小病亦不可拖——') + '延医诊治（耗财）' };
       } else {
         a = self._actionById(e.id);   // v2.0.7：走 id 索引，不再每次渲染全扫 ACTIONS
@@ -762,7 +762,7 @@
     });
   };
 
-  /* 行动卡说明文本（GDD 4.4 数值可见性）：硬核难度下把说明里的数字抹掉。
+  /* 行动卡说明文本（GDD 03 章 3.4 数值可见性）：硬核难度下把说明里的数字抹掉。
    * 数据侧 desc 为人工撰写的文案，数值只以两种形态出现——括号内的代价（财富-8）
    * 与括号内的门槛（才学≥45 方能执笔）。此处按形态改写为不含数字的措辞：
    *   代价 → 「（耗财）」/「（费时）」等按属性名的通用措辞；门槛 → 「（X 不足则须冒险）」。
@@ -1242,7 +1242,7 @@
     var afterBand = this.devBand();
     var self = this;
     var achNew = (this._newAch || []).map(function (a) { return self.d.ACHIEVEMENTS[a]; }).filter(Boolean).join('、') || null;
-    // 死亡判定（GDD 4.1：危机≥100 致死；非致命难度钳到 95。赵高威胁度≥70 为族诛，否则刺杀）
+    // 死亡判定（GDD 4.1：危机≥100 致死；非致命难度钳到 95——钳 95 为实装口径，现库 GDD 未单独登记。赵高威胁度≥70 为族诛，否则刺杀）
     var forcedEnding = this.checkDeath(changes);
     this._next = forcedEnding || this.resolveTo(o.to, o);
     this.phase = 'settle';
@@ -1264,7 +1264,7 @@
    * 死亡拦截（2026-10-25 激励视频续命）：致死路由先经 _deathRoute 过 UI 钩子——
    * 受理则挂起（_pendingDeath）返回 null，由 UI 决定续命或确认死亡。 */
   Game.prototype.checkDeath = function (changes) {
-    // 病亡（v1.8，剧本 ILLNESS）：体魄归零即死（ILLNESS.death 指定结局/变体）；非致命难度钳到 1（不致死，GDD 4.4 口径）
+    // 病亡（v1.8，剧本 ILLNESS）：体魄归零即死（ILLNESS.death 指定结局/变体）；非致命难度钳到 1（不致死，GDD 03 章 3.4 口径）
     if (this.d.ILLNESS && this.attrs.tupo <= 0) {
       if (this.diff.lethal) {
         var dd = this.d.ILLNESS.death || { ending: 'E8' };
@@ -1274,7 +1274,7 @@
     }
     if (this.attrs.weiji < DEATH.WEIJI_LETHAL) return null;
     if (this.diff.lethal) return this._deathRoute({ type: 'ending', ending: 'E8', variant: this.zg >= DEATH.ZG_ZUZHU ? 'zuzhu' : 'cike' }, 'weiji');
-    /* 非致命难度：危机钳到 95（GDD 4.4）。此处记录本次钳制，供结算页如实告知
+    /* 非致命难度：危机钳到 95（GDD 03 章 3.4）。此处记录本次钳制，供结算页如实告知
      * ——此前钳制发生在 changes 已算完之后，章末 attrDelta 按快照算出的差值
      * 不含这次回落，玩家看到一个自己没被告知过的危机下降。
      * 用 += 而非 =：同一章可能两次触顶（钳到 95 后又涨过 100），
@@ -1382,7 +1382,7 @@
         });
       });
     }
-    // GDD 4.2：偏离度只增不减，负增量无效
+    // GDD 03 章 3.2：偏离度只增不减，负增量无效
     if (eff.dev > 0) {
       this.dev = Math.min(100, this.dev + eff.dev);
     }
@@ -1398,7 +1398,7 @@
       else if (eff.ach.id && (!eff.ach.if || this.check(eff.ach.if).ok)) this.unlockAch(eff.ach.id);
     }
     // peak 已在 _setAttrRaw 内逐项维护（v2.0.6）
-    // 属性触阈值隐性规则（危机正增量乘难度系数 diff.wj，GDD 4.4）
+    // 属性触阈值隐性规则（危机正增量乘难度系数 diff.wj，GDD 03 章 3.4 / 04 章 4.3）
     var wj = this.diff.wj, dT, oldT;
     var jxFrom2 = (this.d.PERSIST && this.d.PERSIST.junxinFrom != null) ? this.d.PERSIST.junxinFrom : 0;
     var shichongOn2 = !(this.d.PERSIST && this.d.PERSIST.junxinShichong === false);
@@ -1409,7 +1409,7 @@
     if (this.attrs.quanshi >= 80 && !this._once._caizhi) { this._once._caizhi = true; dT = Math.round(8 * wj); oldT = this.attrs.weiji; this.attrs.weiji = clamp(this.attrs.weiji + dT); dT = this.attrs.weiji - oldT; if (dT) changes.push({ k: 'weiji', label: '危机', delta: dT, note: '权势过盛，君主猜忌' }); }
     if (this.attrs.junxin <= 15 && shichongOn2 && this.chapterIdx >= jxFrom2 && !this._once._shichong) { this._once._shichong = true; dT = Math.round(10 * wj); oldT = this.attrs.weiji; this.attrs.weiji = clamp(this.attrs.weiji + dT); dT = this.attrs.weiji - oldT; if (dT) changes.push({ k: 'weiji', label: '危机', delta: dT, note: '失宠于上' }); }
     if (this.attrs.caifu <= 0 && !this._once._menke) { this._once._menke = true; oldT = this.attrs.shengwang; this.attrs.shengwang = clamp(this.attrs.shengwang - 5); dT = this.attrs.shengwang - oldT; if (dT) changes.push({ k: 'shengwang', label: '声望', delta: dT, note: '门客散去' }); }
-    // GDD 6.3 阈值状态提示：危机首次 ≥70 / ≥90 各提示一次（只加 note，不改数值）
+    // 阈值状态提示：危机首次 ≥70 / ≥90 各提示一次（只加 note，不改数值；实装口径，现库 GDD 未登记此提示规格）
     if (this.attrs.weiji >= 70 && !this._once._liuyan) { this._once._liuyan = true; changes.push({ k: 'weiji', label: '危机', delta: 0, note: '流言四起，你已身处流言中心' }); }
     if (this.attrs.weiji >= 90 && !this._once._mingxuan) { this._once._mingxuan = true; changes.push({ k: 'weiji', label: '危机', delta: 0, note: '命悬一线' }); }
     return changes;
@@ -1435,7 +1435,7 @@
       for (var i = 0; i < to.length; i++) {
         if (!to[i].if || this.check(to[i].if).ok) return this.resolveTo(to[i].to, opt);
       }
-      // GDD 9.1 判定树 #9：条件数组全部未命中（罕见异常态）→ E8【狱中死】兜底
+      // GDD 03 章 3.5 资格门/判定树（另见 09 章 9.3）：条件数组全部未命中（罕见异常态）→ E8【狱中死】兜底
       return { type: 'ending', ending: 'E8' };
     }
     if (to.ending) {
@@ -1585,7 +1585,7 @@
     return this.makeSummary();
   };
 
-  /* ---------- 章末结算页（GDD 3.1/5.4：偏离归因 + 属性总览 + 修正说明） ---------- */
+  /* ---------- 章末结算页（GDD 03 章 3.1/3.2：偏离归因 + 属性总览 + 修正说明） ---------- */
   Game.prototype.makeSummary = function () {
     var snapAttrs = (this.snapshot && this.snapshot.attrs) || this.d.INIT;
     var attrDelta = {}, self = this;
@@ -1657,11 +1657,11 @@
    * 只负责「把对局摆回章首那一刻」。受理判定（canBacktrack）、回溯计数与
    * coef 0.98 衰减是「回溯」这个动作的代价，留在 backtrack / backtrackByAd 里；
    * 续命（reviveByAd）走死亡拦截，另有自己的账（不计次数、不衰减）。
-   * 注意：广告点位计数 this._ads **不在**这里重置（防回溯刷次数，GDD 商业化附录）。 */
+   * 注意：广告点位计数 this._ads **不在**这里重置（防回溯刷次数，GDD 06 章 6.9）。 */
   Game.prototype._restoreFromSnapshot = function () {
     var s = this.snapshot;
     var keepDev = Math.max(s.dev, this.dev); // 偏离度不重置
-    var keepAch = this.ach.slice();          // 已解锁成就/图鉴不重置（GDD 6.4）
+    var keepAch = this.ach.slice();          // 已解锁成就/图鉴不重置（GDD 06 章 6.5）
     this.attrs = Object.assign({}, s.attrs);
     this.flags = Object.assign({}, s.flags);
     this._once = this._readOnce(s);
@@ -1833,7 +1833,7 @@
     return Math.round((this.ending ? this.ending.total : 0) * 1.2);
   };
 
-  /* ---------- 跨会话存档（GDD 6.4；引擎只出纯数据方法，存取/localStorage 归 UI 管） ----------
+  /* ---------- 跨会话存档（GDD 06 章 6.6；引擎只出纯数据方法，存取/localStorage 归 UI 管） ----------
    * v2.2.0 起存档语义改为「当前时刻的完整对局状态」（精确到经营轮次/相位），
    * 不再只是章首快照。payload 结构：
    *   { v:2, diffKey, scenKey, chapterIdx, backtracksThisChapter,
@@ -1856,7 +1856,7 @@
              live: this.makeLiveState(),
              // 广告点位计数随档存取（2026-10-25）：不存的话读档即重置,读档刷次数防不住
              ads: JSON.parse(JSON.stringify(this._ads)),
-             backtracksThisChapter: this.backtracksThisChapter };  // 回溯次数随档保存，防跨会话刷新（GDD 6.4 补注）
+             backtracksThisChapter: this.backtracksThisChapter };  // 回溯次数随档保存，防跨会话刷新（GDD 06 章 6.6 补注）
   };
 
   /* 当前时刻的全量对局状态（v2.2.0）：makeSnapshot 的全字段（取当前值，非章首值）
@@ -2308,7 +2308,7 @@
     var meritScore = 0;
     var meritMap = this.d.MERIT_MAP || { '长史': 5, '廷尉': 8, '丞相': 20, '郡县': 15, '书同文': 15 }; // 剧本可覆写（MERIT_MAP）
     this.merits.forEach(function (m) { meritScore += meritMap[m] || 0; });   // v2.0.6：未知功业原按 8 分兜底（可白拿 S 级），改为不计
-    /* 功业（v2.1.0 修订 · GDD 5.5 + 附录 S.2）
+    /* 功业（v2.1.0 修订 · GDD 03 章 3.5 + 附录 S.2）
      * 原式：权势峰值×0.6 + 功业标记。问题：十一维里只有「权势」唯一可自由刷
      * （全书 9–21 个 +权势 选项，合计 +58~+118），故 35% 的最高权重实际只由
      * 一个维度驱动；其余十个维度对总分零贡献，而「政绩」在附录 S 被明确定义为
@@ -2317,17 +2317,17 @@
      * 与 GDD 附录 S 的设计分工（环境属性管结果、政绩是功业的自然化轨道）对齐。 */
     var gongye = clamp((this.peak.quanshi || 0) * 0.45 + (this.attrs.zhengji || 0) * 0.15 + meritScore);
     var cuncun = def.cuncun || 0;
-    // GDD 四章章末注：韩非存活至结局，史评 +10（clamp 前计入）
+    // 韩非存活至结局，史评 +10（clamp 前计入；实装口径，现库 GDD 未登记此注）
     // 史评加成（数据驱动：数据顶层 SHIPING_BONUS_FLAGS = [{flag, bonus}]）
     var shipBonus = 0;
     (this.d.SHIPING_BONUS_FLAGS || []).forEach(function (sb) { if (self.flags[sb.flag]) shipBonus += sb.bonus; });
     var shiping = clamp(50 + this.histScore * 0.5 + shipBonus);
     if (def.seal === '循史') shiping = Math.max(shiping, 35); // 成为正史本身，史评有下限
     var yingxiang = clamp(this.dev * 0.6 + gongye * 0.4); // 历史影响 = 改写幅度 + 功业高度
-    /* 四维权重（v2.1.0 修订 · GDD 5.5）：存续 25% → 30%，功业 35% → 30%。
+    /* 四维权重（v2.1.0 修订 · GDD 03 章 3.5）：存续 25% → 30%，功业 35% → 30%。
      * 存续是**唯一编码结局性质**的维度（结局定义值），原先只占 25% 却被完全可
      * 自由刷的权势压过 —— 实测（1200 局/剧本）苟活线 E2（存续 100）均分 38.3、
-     * 仅 31% 达到 GDD 9.2 登记的基准 C（≥40），而功业满配的 E8 败局可达 51.5（B 档）：
+     * 仅 31% 达到 GDD 03 章 3.5 评级线登记的基准丙档（≥40），而功业满配的 E8 败局可达 51.5（B 档）：
      * 「苟活得漂亮」与「死了但功业完整」同档甚至倒挂，评级不传达路线性质。
      * 提权后 E2 达标率 100%，且逆天 > 稳健 > 循史 > 苟活 > 败局 的性质序保持
      * （败局仅在 MERIT 满配时上浮至 B——附录 B/1365 已登记为预期行为）。 */
@@ -2345,7 +2345,7 @@
     if (devC <= 20) epilogue = '你完整复刻了他的一生，包括他的错误。史书翻到今天，仍写着你的名字与骂名。历史给了你所有提示，你决定照抄一遍——这也是一种玩法。';
     else if (devC <= 45) epilogue = '你在大势之内做了几次小小的挣扎。史书的正文没有变，但字里行间，多了几处只有你知道的批注。';
     else epilogue = '史官的笔追不上你。从某个抉择开始，这就成了一段无人见过的新历史——无论结局如何，它属于你。';
-    // GDD 8 章 0-4-B / 4-1-A 设计备注：乡愁（xiangchou）与知止（zhizhi）影响 E4 史传尾声，两段可叠加
+    // GDD 8 章 0-4-B / 4-1-A 设计备注（工程参考版编号，文档未入库）：乡愁（xiangchou）与知止（zhizhi）影响 E4 史传尾声，两段可叠加
     var zhuan = v ? v.zhuan : def.zhuan;
     // 数据驱动的史传尾声叠加：ENDINGS[E].zhuanAppends = [{ if, text }]
     if (def.zhuanAppends) {
@@ -2354,7 +2354,7 @@
       });
     }
     zhuan = zhuan || def.zhuan || '';   // v2.0.6：变体缺 zhuan 时回落到本体，不渲染 undefined
-    // GDD 4-5-B 设计备注：焚书折中（zhezhong）——E4/E6 史传追加尾声句（官藏代焚，书得不绝）
+    // GDD 4-5-B 设计备注（工程参考版编号，文档未入库）：焚书折中（zhezhong）——E4/E6 史传追加尾声句（官藏代焚，书得不绝）
     if ((id === 'E4' || id === 'E6') && this.flags.zhezhong) zhuan += '史又曰：焚书之议起，斯以官藏代焚，典籍得不绝于灰烟。天下读书人受其赐而不知，斯亦终不自言。';
     return {
       id: id, variant: variant,
@@ -2396,7 +2396,7 @@
     }
     if (!this.randomOn) return null;
     if (!inPlay || this.currentRandom) return null;
-    // 逆天段（偏离≥71）：章中触发一次反噬，复用际遇插入机制（GDD 5.2 / 附录 D #7）
+    // 逆天段（偏离≥71）：章中触发一次反噬，复用际遇插入机制（GDD 03 章 3.3 / 附录 D #7）
     // 口径（v1.6.8 P1-3 修复）：GDD 为「偏离≥71 后**每章一次**反噬」——入逆天段即每章必遇一次，
     // 「随机」指的是从重度修正池**抽取哪一条**，不是"是否触发"。此前此处复用 randomChance
     // （际遇触发率 0.4）作概率闸门，与 randomOn=false 的确定性测试也相互干扰。
@@ -2439,7 +2439,7 @@
     return def.words[def.words.length - 1][1];
   };
 
-  /* 赵高威胁度的模糊状态词（剧情/普通难度可见，GDD 4.4） */
+  /* 赵高威胁度的模糊状态词（剧情/普通难度可见，GDD 03 章 3.4） */
   Game.prototype.zgWord = function () {
     var words = (this.d.HIDDEN && this.d.HIDDEN.words) || [[70, '杀机毕露'], [50, '图穷匕见'], [35, '隐约不安'], [0, '敛迹藏锋']];
     for (var i = 0; i < words.length; i++) if (this.zg >= words[i][0]) return words[i][1];
