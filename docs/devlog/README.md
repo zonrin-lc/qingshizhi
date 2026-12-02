@@ -27,5 +27,5 @@
 
 ## 配图
 
-所有配图位于 `assets/images/devlog/`,由 ImageMagick 脚本生成(见 `prot/devlog-gen-day*.sh`),
+所有配图位于 `assets/images/devlog/`,由 ImageMagick 脚本生成(脚本已于 2026-12-02 归档至 `attic/devlog-gen/`),
 改数据即可复用,保持全系列视觉统一。

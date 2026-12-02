@@ -15,8 +15,7 @@
     "generate_fs_path": true,
     "output_dir": "../dist",
     "asset_dirs": [
-      "../assets",
-      "../scripts"
+      "../assets"
     ],
     "asset_ignores": []
   },
