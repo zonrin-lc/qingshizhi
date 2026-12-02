@@ -37,8 +37,8 @@ const WANT = [
   'chensheng-inst', 'chensheng-vocal',
 ];
 
-// 只看 BGM。dist/assets 里还有配音切片(intro_1-*.webm 之类),
-// 那部分由 tests/voice.cjs 负责 —— 这套测试别把它们算进来。
+// 只看 BGM。配音自 2026-11-30 起不在 dist 里(整卷 .pack 走 CDN,见 game/voice.ts),
+// 这里按 BGM 命名白名单圈定,别的音频一律不算。
 const isBgm = (f) =>
   /^(idle|(lisi|jingke|hanxin|xiangyu|chensheng)-(inst|vocal))-[A-Za-z0-9_-]{8}\.(webm|m4a)$/.test(f);
 const distAudio = fs.existsSync(AUD) ? fs.readdirSync(AUD).filter((f) => isBgm(f)) : [];

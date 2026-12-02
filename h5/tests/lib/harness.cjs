@@ -427,13 +427,22 @@ async function withPage(fn, opts = {}) {
         sessionId,
       );
       await sleep(opts.settleMs || 900);
-      const chk = await client.send(
-        'Runtime.evaluate',
-        { expression: `!!window.__QS__ && !!window.__QS__.game && !!document.querySelector('.stage__main')`, returnByValue: true },
-        sessionId,
-      );
       if (!r.result.value.ok) throw new Error(`入局失败: ${r.result.value.why}`);
-      if (!chk.result.value) throw new Error('点了入局但 __QS__.game 没出现');
+      // 入局要等剧本数据 + c0 语音包(2026-11-30 分章改版:c0 在包内秒级可得,
+      // 其余章后台静默补齐)。正常很快,但机器忙时数据分片也要几秒 → 轮询。
+      for (let i = 0; i < 200; i += 1) {
+        const chk = await client.send(
+          'Runtime.evaluate',
+          {
+            expression: `!!window.__QS__ && !!window.__QS__.game && !!document.querySelector('.stage__main')`,
+            returnByValue: true,
+          },
+          sessionId,
+        );
+        if (chk.result.value) return;
+        await sleep(250);
+      }
+      throw new Error('点了入局,50 秒后 __QS__.game 仍没出现');
     };
 
     // 默认直接入局;需要测选择页本身时传 { enter: false }

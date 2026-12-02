@@ -75,3 +75,10 @@ shots/
 # agent skill junction(install-skills 生成的本地链接,换机无效)
 .agents/
 .opencode/
+
+# ---- 2026-12-02 配音第三版(分章 pack)配套 ----
+# 配音原料(1683 个源文件,175 MB,构建不吃;pack 由 prot/build-voice-packs.py 生成)
+h5/voice-src/
+# 多音字扫描的生成报告(npm 可重跑 prot/scan-voice-*.js 再生)
+prot/voice-poly-report.json
+prot/voice-risky-words.json

@@ -50,6 +50,21 @@ FILES = [
     ("bgm_xiangyu_vocal.ogg", "xiangyu-vocal"),
     ("bgm_chensheng_inst.ogg", "chensheng-inst"),
     ("bgm_chensheng_vocal.ogg", "chensheng-vocal"),
+    # 汉朝批次(2026-10-16 起的新剧本,源 ogg 早就齐了,这里漏了转码——2026-11-30 补)
+    ("bgm_dongfangshuo_inst.ogg", "dongfangshuo-inst"),
+    ("bgm_dongfangshuo_vocal.ogg", "dongfangshuo-vocal"),
+    ("bgm_huatuo_inst.ogg", "huatuo-inst"),
+    ("bgm_huatuo_vocal.ogg", "huatuo-vocal"),
+    ("bgm_huoqubing_inst.ogg", "huoqubing-inst"),
+    ("bgm_huoqubing_vocal.ogg", "huoqubing-vocal"),
+    ("bgm_liguang_inst.ogg", "liguang-inst"),
+    ("bgm_liguang_vocal.ogg", "liguang-vocal"),
+    ("bgm_liuche_inst.ogg", "liuche-inst"),
+    ("bgm_liuche_vocal.ogg", "liuche-vocal"),
+    ("bgm_wangmang_inst.ogg", "wangmang-inst"),
+    ("bgm_wangmang_vocal.ogg", "wangmang-vocal"),
+    ("bgm_wangzhaojun_inst.ogg", "wangzhaojun-inst"),
+    ("bgm_wangzhaojun_vocal.ogg", "wangzhaojun-vocal"),
 ]
 
 
@@ -63,6 +78,14 @@ def find_ffmpeg() -> str | None:
     ):
         if Path(p).is_file():
             return p
+    # imageio-ffmpeg 自带的二进制(pip install imageio-ffmpeg,2026-11-30 补)
+    try:
+        import imageio_ffmpeg
+        exe = imageio_ffmpeg.get_ffmpeg_exe()
+        if Path(exe).is_file():
+            return exe
+    except ImportError:
+        pass
     return None
 
 

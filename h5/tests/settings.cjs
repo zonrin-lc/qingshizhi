@@ -12,26 +12,27 @@
  *     拖到 0 之后再点卡片,网络里不再出现音效请求。
  *   - 朗读:开着时真的会有一句在播(有配音 <audio> 在放);
  *     拖到 0 之后那句停了,而且再进一局整章都不再拉配音。
+ *
+ * 2026-11-30 CDN 改版:配音不再打进 H5 包,整卷 .pack 从 CDN
+ * (api.silu.ink/qingshizhi/voice)入局时一次性取回,切片解析成
+ * blob: objectURL 本地播放。所以「是配音」的页内判据改为 src 以 blob: 开头,
+ * 「去拉配音」的网络判据改为 CDN URL。
  */
 'use strict';
 
 const { withPage, report, sleep, STEP_SNIPPET } = require('./lib/harness.cjs');
 
-/** 素材判据(与 voice.cjs / audio.cjs 同口径):
- *  BGM = idle / <剧本>-(inst|vocal);音效 = 固定名单;其余音频就是配音。 */
+/** 素材判据(2026-11-30 CDN 改版后):
+ *  BGM = idle / <剧本>-(inst|vocal)(本地 /assets/);音效 = 固定名单(本地);
+ *  配音 = CDN pack 请求(网络日志)/ blob: objectURL(页内 <audio>)。 */
 const BGM_RE = /\/assets\/(?:idle|(?:lisi|jingke|hanxin|xiangyu|chensheng)-(?:inst|vocal))-[A-Za-z0-9_-]{8}\.(?:webm|m4a)$/;
 const SFX_RE = /\/assets\/(?:click|card|enter|back|dialog|seal|coin|gain|down|dice-roll|dice-land|chapter|ending|fail)-[A-Za-z0-9_-]{8}\.(?:webm|m4a)$/;
 const isSfxUrl = (u) => SFX_RE.test(u);
-const isVoiceUrl = (u) => /\.(?:webm|m4a)$/.test(u) && !SFX_RE.test(u) && !BGM_RE.test(u);
+const CDN_RE = /api\.silu\.ink\/qingshizhi\/voice\//;
+const isVoiceUrl = (u) => CDN_RE.test(u);
 
-/** 页内判据:某个 <audio> 是不是配音(BGM 双轨轮播 + 音效池都不算) */
-const IS_VOICE_EL = `(a => {
-  const s = a.getAttribute('src') || '';
-  if (!/\\.(webm|m4a)$/.test(s)) return false;
-  if (/${BGM_RE.source}/.test(s)) return false;
-  if (/${SFX_RE.source}/.test(s)) return false;
-  return true;
-})`;
+/** 页内判据:某个 <audio> 是不是配音(pack 解析出的 blob: objectURL;BGM/音效都是本地 src,不会撞) */
+const IS_VOICE_EL = `(a => (a.getAttribute('src') || '').startsWith('blob:'))`;
 
 /** 页内判据:某个 <audio> 是不是音效池里的元素 */
 const IS_SFX_EL = `(a => {
@@ -268,7 +269,7 @@ withPage(
     })()`);
     const sfxPlays2 = plays2.filter((p) => isSfxUrl(p.src));
     const sfxPlays4 = plays4.filter((p) => isSfxUrl(p.src));
-    const voicePlays4 = plays4.filter((p) => isVoiceUrl(p.src));
+    const voicePlays4 = plays4.filter((p) => (p.src || '').startsWith('blob:'));
 
     // 末尾的「云存档同步」行是 2026-10-16 TapTap 对接时加的页面约定(tapcloud.cjs 专测其行为)
     const wantTitles = ['背景音乐', '游戏音效', '剧情朗读', '云存档同步'];
